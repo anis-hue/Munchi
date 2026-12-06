@@ -38,7 +38,7 @@ class DealUpdate(BaseModel):
 @router.get("/")
 def list_deals(
     student_only: Optional[bool] = Query(default=None),
-    status: Optional[str] = Query(default="active"),
+    status: Optional[str] = Query(default=None),
 ):
     supabase = get_supabase()
     query = supabase.table("deals").select("*")
@@ -48,6 +48,15 @@ def list_deals(
         query = query.eq("status", status)
     response = query.order("created_at", desc=True).execute()
     return {"deals": response.data}
+
+
+@router.get("/{deal_id}")
+def get_deal(deal_id: str):
+    supabase = get_supabase()
+    response = supabase.table("deals").select("*").eq("id", deal_id).execute()
+    if not response.data:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    return {"deal": response.data[0]}
 
 
 @router.post("/", status_code=201)
@@ -72,3 +81,12 @@ def update_deal(deal_id: str, payload: DealUpdate):
     if not response.data:
         raise HTTPException(status_code=404, detail="Deal not found")
     return {"deal": response.data[0]}
+
+
+@router.delete("/{deal_id}")
+def delete_deal(deal_id: str):
+    supabase = get_supabase()
+    response = supabase.table("deals").delete().eq("id", deal_id).execute()
+    if not response.data:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    return {"deleted": True, "id": deal_id}
