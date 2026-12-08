@@ -1,18 +1,9 @@
-import os
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-from supabase import Client, create_client
+from database import get_supabase
 
 router = APIRouter()
-
-
-def get_supabase() -> Client:
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_KEY")
-    if not url or not key:
-        raise HTTPException(status_code=500, detail="Missing SUPABASE_URL or SUPABASE_KEY")
-    return create_client(url, key)
 
 
 class DealCreate(BaseModel):

@@ -2,7 +2,7 @@ import os
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import deals
+from routers import deals, discovery
 
 load_dotenv()
 
@@ -17,6 +17,7 @@ app.add_middleware(
 )
 
 app.include_router(deals.router, prefix="/deals", tags=["Deals"])
+app.include_router(discovery.router, prefix="/discovery", tags=["Discovery"])
 
 
 @app.get("/")
