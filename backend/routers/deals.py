@@ -90,3 +90,4 @@ def delete_deal(deal_id: str):
     if not response.data:
         raise HTTPException(status_code=404, detail="Deal not found")
     return {"deleted": True, "id": deal_id}
+    
