@@ -1,7 +1,14 @@
+import sys
+from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-from database import get_supabase
+
+BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from database import get_supabase  # noqa: E402
 
 router = APIRouter()
 

@@ -1,7 +1,14 @@
 import math
+import sys
+from pathlib import Path
 from typing import Any, Optional
-from fastapi import APIRouter, HTTPException, Query
-from database import get_supabase
+from fastapi import APIRouter, HTTPException, Query  # type: ignore[import-not-found]
+
+BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from database import get_supabase  # noqa: E402
 
 router = APIRouter()
 
