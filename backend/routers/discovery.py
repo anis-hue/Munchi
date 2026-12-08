@@ -6,7 +6,14 @@ from database import get_supabase
 router = APIRouter()
 
 EARTH_RADIUS_KM = 6371.0
-VALID_SORT_OPTIONS = {"distance", "price_asc", "price_desc", "discount_desc", "newest"}
+VALID_SORT_OPTIONS = {
+    "distance",
+    "price_asc",
+    "price_desc",
+    "discount_desc",
+    "expiry_asc",
+    "newest",
+}
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -33,6 +40,45 @@ def _validate_coordinates(
             detail="lat and lng are required when filtering by max_distance_km",
         )
     return lat is not None and lng is not None
+
+
+def _validate_bounds(
+    min_lat: Optional[float],
+    max_lat: Optional[float],
+    min_lng: Optional[float],
+    max_lng: Optional[float],
+) -> Optional[tuple[float, float, float, float]]:
+    """Validate interactive map viewport bounding-box parameters."""
+    bounds = (min_lat, max_lat, min_lng, max_lng)
+    if all(value is None for value in bounds):
+        return None
+    if any(value is None for value in bounds):
+        raise HTTPException(
+            status_code=400,
+            detail="min_lat, max_lat, min_lng, and max_lng must all be provided together",
+        )
+    assert min_lat is not None and max_lat is not None
+    assert min_lng is not None and max_lng is not None
+    if min_lat > max_lat:
+        raise HTTPException(status_code=400, detail="min_lat cannot be greater than max_lat")
+    if min_lng > max_lng:
+        raise HTTPException(status_code=400, detail="min_lng cannot be greater than max_lng")
+    return (min_lat, max_lat, min_lng, max_lng)
+
+
+def _in_bounds(
+    vendor: dict[str, Any],
+    bounds: Optional[tuple[float, float, float, float]],
+) -> bool:
+    """Return True if vendor coordinates fall inside the given map bounding box."""
+    if bounds is None:
+        return True
+    v_lat = vendor.get("latitude")
+    v_lng = vendor.get("longitude")
+    if v_lat is None or v_lng is None:
+        return False
+    min_lat, max_lat, min_lng, max_lng = bounds
+    return min_lat <= float(v_lat) <= max_lat and min_lng <= float(v_lng) <= max_lng
 
 
 def _compute_vendor_distance(
@@ -65,6 +111,20 @@ def _matches_search(deal: dict[str, Any], vendor: dict[str, Any], query_text: st
     return needle in haystack
 
 
+def _format_deal_row(
+    row: dict[str, Any],
+    lat: Optional[float],
+    lng: Optional[float],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Normalize a deal row joined with vendor data and attach computed GPS distance."""
+    vendor = row.get("vendors") or {}
+    distance_km = _compute_vendor_distance(vendor, lat, lng)
+    deal_item = {k: v for k, v in row.items() if k != "vendors"}
+    deal_item["vendor"] = vendor or None
+    deal_item["distance_km"] = distance_km
+    return deal_item, vendor
+
+
 def _sort_deals(
     deals: list[dict[str, Any]],
     sort_by: str,
@@ -82,6 +142,11 @@ def _sort_deals(
         return sorted(deals, key=lambda item: float(item.get("current_price") or 0), reverse=True)
     if sort_by == "discount_desc":
         return sorted(deals, key=lambda item: float(item.get("discount_pct") or 0), reverse=True)
+    if sort_by == "expiry_asc":
+        return sorted(
+            deals,
+            key=lambda item: (item.get("expiry_date") is None, str(item.get("expiry_date") or "")),
+        )
     return sorted(deals, key=lambda item: str(item.get("created_at") or ""), reverse=True)
 
 
@@ -103,14 +168,22 @@ def discover_deals(
         default=None,
         description="Filter by vendor category (e.g., coop_mart, cafe, stall)",
     ),
+    vendor_id: Optional[str] = Query(default=None, description="Filter deals for a specific vendor"),
     student_only: Optional[bool] = Query(default=None, description="Filter student-only deals"),
+    max_price: Optional[float] = Query(default=None, ge=0, description="Maximum current price"),
+    min_discount_pct: Optional[float] = Query(
+        default=None,
+        ge=0,
+        le=90,
+        description="Minimum discount percentage",
+    ),
     include_out_of_stock: bool = Query(
         default=False,
         description="Include deals with zero stock",
     ),
     sort_by: str = Query(
         default="distance",
-        description="Sort order: distance, price_asc, price_desc, discount_desc, newest",
+        description="Sort order: distance, price_asc, price_desc, discount_desc, expiry_asc, newest",
     ),
 ):
     """Discover nearby active food deals with GPS distance calculation, search, and filters."""
@@ -124,8 +197,14 @@ def discover_deals(
 
     supabase = get_supabase()
     query = supabase.table("deals").select("*, vendors(*)").eq("status", "active")
+    if vendor_id:
+        query = query.eq("vendor_id", vendor_id)
     if student_only is not None:
         query = query.eq("student_only", student_only)
+    if max_price is not None:
+        query = query.lte("current_price", max_price)
+    if min_discount_pct is not None:
+        query = query.gte("discount_pct", min_discount_pct)
     if not include_out_of_stock:
         query = query.gt("stock_quantity", 0)
 
@@ -140,7 +219,7 @@ def discover_deals(
 
     discovered: list[dict[str, Any]] = []
     for row in rows:
-        vendor = row.get("vendors") or {}
+        deal_item, vendor = _format_deal_row(row, lat, lng)
         if vendor and vendor.get("is_active") is False:
             continue
 
@@ -156,17 +235,18 @@ def discover_deals(
         if search_text and not _matches_search(row, vendor, search_text):
             continue
 
-        distance_km = _compute_vendor_distance(vendor, lat, lng)
+        distance_km = deal_item["distance_km"]
         if max_distance_km is not None and (distance_km is None or distance_km > max_distance_km):
             continue
 
-        deal_item = {k: v for k, v in row.items() if k != "vendors"}
-        deal_item["vendor"] = vendor or None
-        deal_item["distance_km"] = distance_km
         discovered.append(deal_item)
 
     sorted_deals = _sort_deals(discovered, sort_by, has_coordinates)
-    return {"count": len(sorted_deals), "deals": sorted_deals}
+    return {
+        "user_location": {"lat": lat, "lng": lng} if has_coordinates else None,
+        "count": len(sorted_deals),
+        "deals": sorted_deals,
+    }
 
 
 @router.get("/vendors")
@@ -178,33 +258,62 @@ def discover_vendors(
         gt=0,
         description="Maximum distance from user in kilometers",
     ),
+    min_lat: Optional[float] = Query(default=None, ge=-90, le=90, description="Map viewport min latitude"),
+    max_lat: Optional[float] = Query(default=None, ge=-90, le=90, description="Map viewport max latitude"),
+    min_lng: Optional[float] = Query(default=None, ge=-180, le=180, description="Map viewport min longitude"),
+    max_lng: Optional[float] = Query(default=None, ge=-180, le=180, description="Map viewport max longitude"),
     q: Optional[str] = Query(default=None, description="Search vendor name or category"),
     category: Optional[str] = Query(default=None, description="Filter by vendor category"),
+    only_with_deals: bool = Query(
+        default=False,
+        description="Return only vendors that currently have at least one active in-stock deal",
+    ),
 ):
-    """Discover active nearby stores/vendors along with their active deal counts."""
+    """Discover active nearby stores/vendors for map pins with active deal summaries."""
     has_coordinates = _validate_coordinates(lat, lng, max_distance_km)
+    bounds = _validate_bounds(min_lat, max_lat, min_lng, max_lng)
 
     supabase = get_supabase()
     vendors_resp = supabase.table("vendors").select("*").eq("is_active", True).execute()
     deals_resp = (
         supabase.table("deals")
-        .select("vendor_id")
+        .select("vendor_id, current_price, discount_pct")
         .eq("status", "active")
         .gt("stock_quantity", 0)
         .execute()
     )
 
-    deal_counts: dict[str, int] = {}
+    vendor_stats: dict[str, dict[str, Any]] = {}
     for deal in deals_resp.data or []:
         vid = deal.get("vendor_id")
-        if vid:
-            deal_counts[vid] = deal_counts.get(vid, 0) + 1
+        if not vid:
+            continue
+        stats = vendor_stats.setdefault(
+            vid,
+            {"active_deals_count": 0, "min_price": None, "max_discount_pct": None},
+        )
+        stats["active_deals_count"] += 1
+
+        price = deal.get("current_price")
+        if price is not None:
+            price_f = float(price)
+            if stats["min_price"] is None or price_f < stats["min_price"]:
+                stats["min_price"] = price_f
+
+        discount = deal.get("discount_pct")
+        if discount is not None:
+            discount_f = float(discount)
+            if stats["max_discount_pct"] is None or discount_f > stats["max_discount_pct"]:
+                stats["max_discount_pct"] = discount_f
 
     normalized_category = category.strip().lower() if category and category.strip() else None
     needle = q.strip().lower() if q and q.strip() else None
 
     results: list[dict[str, Any]] = []
     for vendor in vendors_resp.data or []:
+        if not _in_bounds(vendor, bounds):
+            continue
+
         if normalized_category and str(vendor.get("category") or "").strip().lower() != normalized_category:
             continue
 
@@ -217,9 +326,16 @@ def discover_vendors(
         if max_distance_km is not None and (distance_km is None or distance_km > max_distance_km):
             continue
 
+        stats = vendor_stats.get(
+            vendor.get("id", ""),
+            {"active_deals_count": 0, "min_price": None, "max_discount_pct": None},
+        )
+        if only_with_deals and stats["active_deals_count"] == 0:
+            continue
+
         vendor_item = dict(vendor)
         vendor_item["distance_km"] = distance_km
-        vendor_item["active_deals_count"] = deal_counts.get(vendor.get("id", ""), 0)
+        vendor_item.update(stats)
         results.append(vendor_item)
 
     if has_coordinates:
@@ -229,7 +345,67 @@ def discover_vendors(
     else:
         results.sort(key=lambda item: str(item.get("name") or "").lower())
 
-    return {"count": len(results), "vendors": results}
+    return {
+        "user_location": {"lat": lat, "lng": lng} if has_coordinates else None,
+        "count": len(results),
+        "vendors": results,
+    }
+
+
+@router.get("/vendors/{vendor_id}/deals")
+def get_vendor_deals(
+    vendor_id: str,
+    lat: Optional[float] = Query(default=None, ge=-90, le=90, description="User latitude"),
+    lng: Optional[float] = Query(default=None, ge=-180, le=180, description="User longitude"),
+    include_out_of_stock: bool = Query(
+        default=False,
+        description="Include deals with zero stock",
+    ),
+    sort_by: str = Query(
+        default="price_asc",
+        description="Sort order: price_asc, price_desc, discount_desc, expiry_asc, newest",
+    ),
+):
+    """Fetch a vendor's profile and active deals when a user selects a store on the map."""
+    if sort_by not in VALID_SORT_OPTIONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Invalid sort_by. Choose one of: {', '.join(sorted(VALID_SORT_OPTIONS))}",
+        )
+
+    has_coordinates = _validate_coordinates(lat, lng, None)
+
+    supabase = get_supabase()
+    vendor_resp = (
+        supabase.table("vendors").select("*").eq("id", vendor_id).eq("is_active", True).execute()
+    )
+    if not vendor_resp.data:
+        raise HTTPException(status_code=404, detail="Active vendor not found")
+
+    vendor = dict(vendor_resp.data[0])
+    vendor["distance_km"] = _compute_vendor_distance(vendor, lat, lng)
+
+    deals_query = (
+        supabase.table("deals")
+        .select("*")
+        .eq("vendor_id", vendor_id)
+        .eq("status", "active")
+    )
+    if not include_out_of_stock:
+        deals_query = deals_query.gt("stock_quantity", 0)
+
+    deals_resp = deals_query.execute()
+    deals = [
+        {**deal, "distance_km": vendor["distance_km"]}
+        for deal in (deals_resp.data or [])
+    ]
+    sorted_deals = _sort_deals(deals, sort_by, has_coordinates)
+
+    return {
+        "vendor": vendor,
+        "count": len(sorted_deals),
+        "deals": sorted_deals,
+    }
 
 
 @router.get("/categories")
