@@ -134,7 +134,10 @@ def _sort_deals(
     if sort_by == "distance" and has_coordinates:
         return sorted(
             deals,
-            key=lambda item: (item["distance_km"] is None, item["distance_km"] or float("inf")),
+            key=lambda item: (
+                item["distance_km"] is None,
+                item["distance_km"] if item["distance_km"] is not None else float("inf"),
+            ),
         )
     if sort_by == "price_asc":
         return sorted(deals, key=lambda item: float(item.get("current_price") or 0))
@@ -340,7 +343,10 @@ def discover_vendors(
 
     if has_coordinates:
         results.sort(
-            key=lambda item: (item["distance_km"] is None, item["distance_km"] or float("inf"))
+            key=lambda item: (
+                item["distance_km"] is None,
+                item["distance_km"] if item["distance_km"] is not None else float("inf"),
+            )
         )
     else:
         results.sort(key=lambda item: str(item.get("name") or "").lower())

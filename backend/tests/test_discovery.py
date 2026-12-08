@@ -199,6 +199,14 @@ class DiscoveryRouterTests(unittest.TestCase):
         self.assertEqual(resp_missing.status_code, 404)
 
     @patch("routers.discovery.get_supabase", return_value=_FakeSupabase())
+    def test_zero_distance_sorts_first(self, _mock_supabase):
+        resp = self.client.get("/discovery/deals?lat=5.3554&lng=100.3016&sort_by=distance")
+        self.assertEqual(resp.status_code, 200)
+        deals = resp.json()["deals"]
+        self.assertEqual(deals[0]["id"], "d1")
+        self.assertEqual(deals[0]["distance_km"], 0.0)
+
+    @patch("routers.discovery.get_supabase", return_value=_FakeSupabase())
     def test_categories_endpoint(self, _mock_supabase):
         resp = self.client.get("/discovery/categories")
         self.assertEqual(resp.status_code, 200)
