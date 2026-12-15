@@ -9,14 +9,17 @@ import { colors, spacing } from '../../theme';
 
 let NativeMapView = null;
 let NativeMarker = null;
+let NativeProviderGoogle = null;
 if (Platform.OS !== 'web') {
   try {
     const maps = require('react-native-maps');
     NativeMapView = maps.default;
     NativeMarker = maps.Marker;
+    NativeProviderGoogle = maps.PROVIDER_GOOGLE;
   } catch {
     NativeMapView = null;
     NativeMarker = null;
+    NativeProviderGoogle = null;
   }
 }
 
@@ -86,6 +89,7 @@ export default function VendorMapView({ vendors, userLocation, maxDistanceKm, on
         <View style={styles.mapContainer}>
           <NativeMapView
             style={styles.nativeMap}
+            provider={Platform.OS === 'android' ? NativeProviderGoogle : undefined}
             initialRegion={initialRegion}
             showsUserLocation={Boolean(userLocation)}
           >
