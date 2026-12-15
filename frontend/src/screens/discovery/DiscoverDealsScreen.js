@@ -71,9 +71,21 @@ export default function DiscoverDealsScreen({ navigation }) {
 
   // 3.1 Automatically detect user's GPS location when opening Discovery.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refreshLocation();
-  }, [refreshLocation]);
+    let cancelled = false;
+    (async () => {
+      const { coords, error } = await detectUserLocation();
+      if (cancelled) return;
+      if (coords) {
+        setUserLocation(coords);
+      } else {
+        setLocationError(error);
+      }
+      setLocationLoading(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Debounce search text so typing does not fire a request on every keystroke.
   useEffect(() => {
@@ -88,49 +100,58 @@ export default function DiscoverDealsScreen({ navigation }) {
       .catch(() => setCategories([]));
   }, []);
 
-  const loadDiscoveryData = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!silent) setLoading(true);
-      setErrorMsg(null);
-      try {
-        const gpsParams = userLocation
-          ? { lat: userLocation.lat, lng: userLocation.lng }
-          : {};
-        const effectiveMaxDist = userLocation ? maxDistanceKm : null;
+  const fetchDiscoveryPayload = useCallback(async () => {
+    const gpsParams = userLocation
+      ? { lat: userLocation.lat, lng: userLocation.lng }
+      : {};
+    const effectiveMaxDist = userLocation ? maxDistanceKm : null;
 
-        const [dealsData, vendorsData] = await Promise.all([
-          discoverDeals({
-            ...gpsParams,
-            max_distance_km: effectiveMaxDist,
-            q: debouncedSearch || undefined,
-            category: selectedCategory || undefined,
-            sort_by: sortBy,
-          }),
-          discoverVendors({
-            ...gpsParams,
-            max_distance_km: effectiveMaxDist,
-            q: debouncedSearch || undefined,
-            only_with_deals: true,
-          }),
-        ]);
+    const [dealsData, vendorsData] = await Promise.all([
+      discoverDeals({
+        ...gpsParams,
+        max_distance_km: effectiveMaxDist,
+        q: debouncedSearch || undefined,
+        category: selectedCategory || undefined,
+        sort_by: sortBy,
+      }),
+      discoverVendors({
+        ...gpsParams,
+        max_distance_km: effectiveMaxDist,
+        q: debouncedSearch || undefined,
+        only_with_deals: true,
+      }),
+    ]);
 
-        setDeals(dealsData.deals || []);
-        setVendors(vendorsData.vendors || []);
-      } catch (err) {
-        setErrorMsg(err?.message || 'Failed to load nearby food deals.');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [userLocation, maxDistanceKm, debouncedSearch, selectedCategory, sortBy]
-  );
+    return {
+      deals: dealsData.deals || [],
+      vendors: vendorsData.vendors || [],
+    };
+  }, [userLocation, maxDistanceKm, debouncedSearch, selectedCategory, sortBy]);
 
   useEffect(() => {
-    if (!locationLoading) {
-      loadDiscoveryData();
-    }
-  }, [locationLoading, loadDiscoveryData]);
+    if (locationLoading) return undefined;
+    let cancelled = false;
+    fetchDiscoveryPayload()
+      .then((result) => {
+        if (cancelled) return;
+        setDeals(result.deals);
+        setVendors(result.vendors);
+        setErrorMsg(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setErrorMsg(err?.message || 'Failed to load nearby food deals.');
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [locationLoading, fetchDiscoveryPayload]);
 
   const categoryOptions = useMemo(
     () => [
@@ -154,8 +175,20 @@ export default function DiscoverDealsScreen({ navigation }) {
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true);
-    loadDiscoveryData({ silent: true });
-  }, [loadDiscoveryData]);
+    fetchDiscoveryPayload()
+      .then((result) => {
+        setDeals(result.deals);
+        setVendors(result.vendors);
+        setErrorMsg(null);
+      })
+      .catch((err) => {
+        setErrorMsg(err?.message || 'Failed to load nearby food deals.');
+      })
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
+  }, [fetchDiscoveryPayload]);
 
   return (
     <Screen onRefresh={handleRefresh} refreshing={refreshing}>

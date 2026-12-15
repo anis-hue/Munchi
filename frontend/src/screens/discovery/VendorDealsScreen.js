@@ -24,43 +24,60 @@ export default function VendorDealsScreen({ route }) {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
 
-  const loadVendorDeals = useCallback(
-    async ({ silent = false } = {}) => {
-      if (!vendorId) return;
-      if (!silent) setLoading(true);
-      setErrorMsg(null);
-      try {
-        const data = await getVendorDeals(vendorId, {
-          lat: userLocation?.lat,
-          lng: userLocation?.lng,
-          sort_by: sortBy,
-        });
-        setVendor(data.vendor || null);
-        setDeals(data.deals || []);
-      } catch (err) {
-        setErrorMsg(err?.message || 'Failed to load store deals.');
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [vendorId, userLocation, sortBy]
-  );
+  const fetchVendorDeals = useCallback(async () => {
+    if (!vendorId) return { vendor: null, deals: [] };
+    return getVendorDeals(vendorId, {
+      lat: userLocation?.lat,
+      lng: userLocation?.lng,
+      sort_by: sortBy,
+    });
+  }, [vendorId, userLocation, sortBy]);
 
   useEffect(() => {
-    loadVendorDeals();
-  }, [loadVendorDeals]);
+    let cancelled = false;
+    fetchVendorDeals()
+      .then((data) => {
+        if (cancelled) return;
+        setVendor(data.vendor || null);
+        setDeals(data.deals || []);
+        setErrorMsg(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setErrorMsg(err?.message || 'Failed to load store deals.');
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchVendorDeals]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchVendorDeals()
+      .then((data) => {
+        setVendor(data.vendor || null);
+        setDeals(data.deals || []);
+        setErrorMsg(null);
+      })
+      .catch((err) => {
+        setErrorMsg(err?.message || 'Failed to load store deals.');
+      })
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
+  }, [fetchVendorDeals]);
 
   const distanceLabel = formatDistance(vendor?.distance_km);
 
   return (
-    <Screen
-      onRefresh={() => {
-        setRefreshing(true);
-        loadVendorDeals({ silent: true });
-      }}
-      refreshing={refreshing}
-    >
+    <Screen onRefresh={handleRefresh} refreshing={refreshing}>
       {vendor ? (
         <View style={styles.headerCard}>
           <Text style={styles.vendorName}>{vendor.name?.trim()}</Text>
