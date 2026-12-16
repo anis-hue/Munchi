@@ -1,93 +1,289 @@
-import os
-from typing import Optional
-from fastapi import APIRouter, HTTPException, Query
-from pydantic import BaseModel, Field
-from supabase import Client, create_client
+"""
+Module 2 - Product & Deal Management.
+
+GET    /deals              -> list deals (students see only what they may see)
+GET    /deals/{deal_id}    -> one deal (404 if the user may not see it)
+POST   /deals              -> create a deal (vendor for own shop, or admin)
+PATCH  /deals/{deal_id}    -> change price, discount, stock or status
+DELETE /deals/{deal_id}    -> delete a deal, only if it has no redemptions
+
+Security: every endpoint needs a login (Module 1's get_current_user). All
+reads and writes use the server-side service-role client, so the rules in
+this file are the real rules. The database also blocks direct writes from
+the app (see backend/sql/004_deals_module.sql).
+"""
+
+from datetime import date
+from decimal import ROUND_HALF_UP, Decimal
+from typing import Literal
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from postgrest.exceptions import APIError
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from core.supabase_admin import get_supabase_admin
+from dependencies.auth import CurrentUser, get_current_user, require_role
 
 router = APIRouter()
 
-
-def get_supabase() -> Client:
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_KEY")
-    if not url or not key:
-        raise HTTPException(status_code=500, detail="Missing SUPABASE_URL or SUPABASE_KEY")
-    return create_client(url, key)
+DealStatus = Literal["active", "sold_out", "expired", "paused"]
+PRICE_TOLERANCE = Decimal("0.01")
+MANAGER_ROLES = ("vendor", "admin")
 
 
+# ---------------------------------------------------------------------------
+# Price rules
+# ---------------------------------------------------------------------------
+def expected_current_price(original_price: float, discount_pct: float) -> Decimal:
+    """original x (1 - discount%), rounded to cents."""
+    original = Decimal(str(original_price))
+    discount = Decimal(str(discount_pct))
+    return (original * (Decimal(100) - discount) / Decimal(100)).quantize(
+        Decimal("0.01"), rounding=ROUND_HALF_UP
+    )
+
+
+def check_prices(original_price: float, discount_pct: float, current_price: float) -> None:
+    """Raise ValueError if the three prices do not agree with each other."""
+    if Decimal(str(current_price)) > Decimal(str(original_price)):
+        raise ValueError("Current price cannot be higher than the original price")
+    expected = expected_current_price(original_price, discount_pct)
+    if abs(Decimal(str(current_price)) - expected) > PRICE_TOLERANCE:
+        raise ValueError(
+            f"Current price should be RM {expected} for a {discount_pct:g}% discount"
+        )
+
+
+# ---------------------------------------------------------------------------
+# Request models
+# ---------------------------------------------------------------------------
 class DealCreate(BaseModel):
-    vendor_id: str
-    title: str
-    category: str
-    original_price: float = Field(gt=0)
+    # extra="forbid": unknown fields are an error, not silently dropped.
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    vendor_id: UUID
+    title: str = Field(min_length=2, max_length=120)
+    category: str = Field(min_length=2, max_length=50)
+    original_price: float = Field(gt=0, le=10000)
     discount_pct: float = Field(default=0, ge=0, le=90)
     current_price: float = Field(ge=0)
-    stock_quantity: int = Field(default=0, ge=0)
-    expiry_date: Optional[str] = None
+    stock_quantity: int = Field(default=0, ge=0, le=100000)
+    expiry_date: date | None = None
     student_only: bool = True
-    status: str = "active"
+    status: DealStatus = "active"
+
+    @model_validator(mode="after")
+    def check_rules(self):
+        check_prices(self.original_price, self.discount_pct, self.current_price)
+        if self.expiry_date is not None and self.expiry_date < date.today():
+            raise ValueError("Expiry date cannot be in the past")
+        return self
 
 
 class DealUpdate(BaseModel):
-    current_price: Optional[float] = Field(default=None, ge=0)
-    discount_pct: Optional[float] = Field(default=None, ge=0, le=90)
-    stock_quantity: Optional[int] = Field(default=None, ge=0)
-    status: Optional[str] = None
+    model_config = ConfigDict(extra="forbid")
+
+    current_price: float | None = Field(default=None, ge=0)
+    discount_pct: float | None = Field(default=None, ge=0, le=90)
+    stock_quantity: int | None = Field(default=None, ge=0, le=100000)
+    status: DealStatus | None = None
 
 
-@router.get("/")
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+def load_deal(deal_id: UUID) -> dict:
+    result = (
+        get_supabase_admin()
+        .table("deals")
+        .select("*")
+        .eq("id", str(deal_id))
+        .limit(1)
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Deal not found")
+    return result.data[0]
+
+
+def owns_vendor(vendor_id: str, user: CurrentUser) -> bool:
+    result = (
+        get_supabase_admin()
+        .table("vendors")
+        .select("owner_id")
+        .eq("id", str(vendor_id))
+        .limit(1)
+        .execute()
+    )
+    return bool(result.data) and result.data[0]["owner_id"] == user.id
+
+
+def ensure_can_manage_vendor(vendor_id: str, user: CurrentUser) -> None:
+    """Admins manage every vendor. Vendors manage only the vendor they own."""
+    result = (
+        get_supabase_admin()
+        .table("vendors")
+        .select("owner_id")
+        .eq("id", str(vendor_id))
+        .limit(1)
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+    if user.role != "admin" and result.data[0]["owner_id"] != user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only manage deals for your own vendor",
+        )
+
+
+def can_view(deal: dict, user: CurrentUser) -> bool:
+    """Student-only deals: verified students, admins and the owning vendor."""
+    if not deal["student_only"] or user.role == "admin" or user.is_verified_student:
+        return True
+    return user.role == "vendor" and owns_vendor(deal["vendor_id"], user)
+
+
+def page_range(page: int, page_size: int) -> tuple[int, int]:
+    start = (page - 1) * page_size
+    return start, start + page_size - 1
+
+
+# ---------------------------------------------------------------------------
+# Endpoints
+# ---------------------------------------------------------------------------
+@router.get("")
 def list_deals(
-    student_only: Optional[bool] = Query(default=None),
-    status: Optional[str] = Query(default=None),
+    deal_status: DealStatus | None = Query(default=None, alias="status"),
+    mine: bool = Query(default=False, description="Only deals from my vendor(s)"),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+    user: CurrentUser = Depends(get_current_user),
 ):
-    supabase = get_supabase()
-    query = supabase.table("deals").select("*")
-    if student_only is not None:
-        query = query.eq("student_only", student_only)
-    if status:
-        query = query.eq("status", status)
-    response = query.order("created_at", desc=True).execute()
-    return {"deals": response.data}
+    """
+    Public list shows active, unexpired deals. Student-only deals are hidden
+    unless the user is a verified student or an admin. With mine=true a
+    vendor sees all of their own deals, filtered by status if asked.
+    """
+    db = get_supabase_admin()
+    query = db.table("deals").select("*", count="exact")
+
+    if mine:
+        owned = db.table("vendors").select("id").eq("owner_id", user.id).execute()
+        vendor_ids = [row["id"] for row in owned.data]
+        if not vendor_ids:
+            return {"deals": [], "total": 0, "page": page, "page_size": page_size}
+        query = query.in_("vendor_id", vendor_ids)
+        if deal_status:
+            query = query.eq("status", deal_status)
+    else:
+        query = query.eq("status", deal_status or "active")
+        today = date.today().isoformat()
+        query = query.or_(f"expiry_date.is.null,expiry_date.gte.{today}")
+        if not (user.role == "admin" or user.is_verified_student):
+            query = query.eq("student_only", False)
+
+    start, end = page_range(page, page_size)
+    result = query.order("created_at", desc=True).range(start, end).execute()
+    return {
+        "deals": result.data,
+        "total": result.count or 0,
+        "page": page,
+        "page_size": page_size,
+    }
 
 
 @router.get("/{deal_id}")
-def get_deal(deal_id: str):
-    supabase = get_supabase()
-    response = supabase.table("deals").select("*").eq("id", deal_id).execute()
-    if not response.data:
+def get_deal(deal_id: UUID, user: CurrentUser = Depends(get_current_user)):
+    deal = load_deal(deal_id)
+    if not can_view(deal, user):
+        # 404, not 403: do not reveal that a student-only deal exists.
         raise HTTPException(status_code=404, detail="Deal not found")
-    return {"deal": response.data[0]}
+    return {"deal": deal}
 
 
-@router.post("/", status_code=201)
-def create_deal(payload: DealCreate):
-    supabase = get_supabase()
-    response = supabase.table("deals").insert(payload.model_dump(exclude_none=True)).execute()
-    if not response.data:
-        raise HTTPException(status_code=400, detail="Failed to create deal")
-    return {"deal": response.data[0]}
+@router.post("", status_code=status.HTTP_201_CREATED)
+def create_deal(payload: DealCreate, user: CurrentUser = Depends(require_role(*MANAGER_ROLES))):
+    ensure_can_manage_vendor(str(payload.vendor_id), user)
+    try:
+        result = (
+            get_supabase_admin()
+            .table("deals")
+            .insert(payload.model_dump(mode="json"))
+            .execute()
+        )
+    except APIError as error:
+        raise HTTPException(status_code=400, detail=error.message or "Could not create deal") from error
+    return {"deal": result.data[0]}
 
 
 @router.patch("/{deal_id}")
-def update_deal(deal_id: str, payload: DealUpdate):
+def update_deal(
+    deal_id: UUID,
+    payload: DealUpdate,
+    user: CurrentUser = Depends(require_role(*MANAGER_ROLES)),
+):
+    existing = load_deal(deal_id)
+    ensure_can_manage_vendor(existing["vendor_id"], user)
+
     updates = payload.model_dump(exclude_none=True)
     if not updates:
         raise HTTPException(status_code=400, detail="No fields provided to update")
-    if "stock_quantity" in updates and updates["stock_quantity"] == 0 and "status" not in updates:
-        updates["status"] = "sold_out"
 
-    supabase = get_supabase()
-    response = supabase.table("deals").update(updates).eq("id", deal_id).execute()
-    if not response.data:
+    # Changing the discount without a price: work out the new price.
+    if "discount_pct" in updates and "current_price" not in updates:
+        updates["current_price"] = float(
+            expected_current_price(float(existing["original_price"]), updates["discount_pct"])
+        )
+
+    # The price rules must hold for the final values.
+    try:
+        check_prices(
+            float(existing["original_price"]),
+            updates.get("discount_pct", float(existing["discount_pct"])),
+            updates.get("current_price", float(existing["current_price"])),
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
+
+    # Stock drives the status, unless the caller sets status explicitly.
+    if "stock_quantity" in updates and "status" not in updates:
+        if updates["stock_quantity"] == 0 and existing["status"] == "active":
+            updates["status"] = "sold_out"
+        elif updates["stock_quantity"] > 0 and existing["status"] == "sold_out":
+            updates["status"] = "active"
+
+    result = (
+        get_supabase_admin()
+        .table("deals")
+        .update(updates)
+        .eq("id", str(deal_id))
+        .execute()
+    )
+    if not result.data:
         raise HTTPException(status_code=404, detail="Deal not found")
-    return {"deal": response.data[0]}
+    return {"deal": result.data[0]}
 
 
 @router.delete("/{deal_id}")
-def delete_deal(deal_id: str):
-    supabase = get_supabase()
-    response = supabase.table("deals").delete().eq("id", deal_id).execute()
-    if not response.data:
-        raise HTTPException(status_code=404, detail="Deal not found")
-    return {"deleted": True, "id": deal_id}
-    
+def delete_deal(deal_id: UUID, user: CurrentUser = Depends(require_role(*MANAGER_ROLES))):
+    existing = load_deal(deal_id)
+    ensure_can_manage_vendor(existing["vendor_id"], user)
+
+    db = get_supabase_admin()
+    history = (
+        db.table("redemptions")
+        .select("id", count="exact", head=True)
+        .eq("deal_id", str(deal_id))
+        .execute()
+    )
+    if (history.count or 0) > 0:
+        # Deleting would also erase the redemption records (ON DELETE CASCADE).
+        raise HTTPException(
+            status_code=409,
+            detail="This deal has redemption history. Set its status to 'paused' instead.",
+        )
+
+    db.table("deals").delete().eq("id", str(deal_id)).execute()
+    return {"deleted": True, "id": str(deal_id)}
