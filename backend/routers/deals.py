@@ -1,18 +1,16 @@
-import os
+import sys
+from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
-from supabase import Client, create_client
+
+BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from database import get_supabase  # noqa: E402
 
 router = APIRouter()
-
-
-def get_supabase() -> Client:
-    url = os.getenv("SUPABASE_URL")
-    key = os.getenv("SUPABASE_KEY")
-    if not url or not key:
-        raise HTTPException(status_code=500, detail="Missing SUPABASE_URL or SUPABASE_KEY")
-    return create_client(url, key)
 
 
 class DealCreate(BaseModel):
