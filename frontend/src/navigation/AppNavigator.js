@@ -12,6 +12,10 @@ import HomeScreen from '../screens/HomeScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import EditProfileScreen from '../screens/profile/EditProfileScreen';
 import StudentVerificationScreen from '../screens/verification/StudentVerificationScreen';
+import DealsListScreen from '../screens/deals/DealsListScreen';
+import DealDetailScreen from '../screens/deals/DealDetailScreen';
+import ManageDealsScreen from '../screens/deals/ManageDealsScreen';
+import DealFormScreen from '../screens/deals/DealFormScreen';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import AdminUsersScreen from '../screens/admin/AdminUsersScreen';
 import AdminVerificationsScreen from '../screens/admin/AdminVerificationsScreen';
@@ -31,6 +35,7 @@ const screenOptions = {
 export default function AppNavigator() {
   const { session, profile, initializing } = useAuth();
   const isAdmin = profile?.role === 'admin';
+  const canManageDeals = profile?.role === 'vendor' || isAdmin;
 
   // While the saved session is being restored, show a spinner instead of
   // flashing the login screen.
@@ -64,6 +69,12 @@ export default function AppNavigator() {
             component={StudentVerificationScreen}
             options={{ title: 'Student verification' }}
           />
+          {canManageDeals ? (
+            <>
+              <Stack.Screen name="ManageDeals" component={ManageDealsScreen} options={{ title: 'Manage deals' }} />
+              <Stack.Screen name="DealForm" component={DealFormScreen} options={{ title: 'Deal' }} />
+            </>
+          ) : null}
           {isAdmin ? (
             <>
               <Stack.Screen name="AdminDashboard" component={AdminDashboardScreen} options={{ title: 'Admin dashboard' }} />
