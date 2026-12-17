@@ -15,6 +15,8 @@ import StudentVerificationScreen from '../screens/verification/StudentVerificati
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import AdminUsersScreen from '../screens/admin/AdminUsersScreen';
 import AdminVerificationsScreen from '../screens/admin/AdminVerificationsScreen';
+import DiscoverDealsScreen from '../screens/discovery/DiscoverDealsScreen';
+import VendorDealsScreen from '../screens/discovery/VendorDealsScreen';
 import { colors } from '../theme';
 
 const Stack = createNativeStackNavigator();
@@ -45,6 +47,16 @@ export default function AppNavigator() {
       {session ? (
         <>
           <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'Munchi' }} />
+          <Stack.Screen
+            name="DiscoverDeals"
+            component={DiscoverDealsScreen}
+            options={{ title: 'Nearby deals' }}
+          />
+          <Stack.Screen
+            name="VendorDeals"
+            component={VendorDealsScreen}
+            options={({ route }) => ({ title: route.params?.vendorName || 'Store deals' })}
+          />
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'My profile' }} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Edit profile' }} />
           <Stack.Screen
