@@ -27,6 +27,12 @@ const BADGES = {
     active: { label: 'Active', ...GREEN },
     suspended: { label: 'Suspended', ...RED },
   },
+  dealStatus: {
+    active: { label: 'Active', ...GREEN },
+    paused: { label: 'Paused', ...AMBER },
+    sold_out: { label: 'Sold out', ...RED },
+    expired: { label: 'Expired', ...GREY },
+  },
 };
 
 // Plain-text labels, for places that need words rather than a badge.
