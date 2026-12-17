@@ -8,6 +8,7 @@ export default function FilterChips({ options, value, onChange }) {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.scroll}
       contentContainerStyle={styles.row}
       accessibilityRole="tablist"
     >
@@ -30,8 +31,10 @@ export default function FilterChips({ options, value, onChange }) {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: spacing.sm, paddingBottom: spacing.md },
+  scroll: { flexGrow: 0, flexShrink: 0, marginBottom: spacing.md },
+  row: { gap: spacing.sm, alignItems: 'center' },
   chip: {
+    alignSelf: 'flex-start',
     borderRadius: 999,
     borderWidth: 1.5,
     borderColor: colors.border,

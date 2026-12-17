@@ -150,9 +150,45 @@ def page_range(page: int, page_size: int) -> tuple[int, int]:
     return start, start + page_size - 1
 
 
+def attach_vendor_names(deals: list[dict]) -> list[dict]:
+    """Attach vendor_name to each deal without exposing vendor owner_id."""
+    if not deals:
+        return deals
+    vendor_ids = sorted({str(deal["vendor_id"]) for deal in deals if deal.get("vendor_id")})
+    if not vendor_ids:
+        return deals
+    vendors = (
+        get_supabase_admin()
+        .table("vendors")
+        .select("id, name")
+        .in_("id", vendor_ids)
+        .execute()
+    )
+    names_by_id = {row["id"]: row["name"] for row in vendors.data}
+    return [{**deal, "vendor_name": names_by_id.get(deal.get("vendor_id"))} for deal in deals]
+
+
 # ---------------------------------------------------------------------------
 # Endpoints
 # ---------------------------------------------------------------------------
+@router.get("/vendors")
+def list_vendors(
+    mine: bool = Query(default=False, description="Only vendors I can manage"),
+    user: CurrentUser = Depends(get_current_user),
+):
+    """List active vendors (without exposing owner_id) for deal browsing and forms."""
+    db = get_supabase_admin()
+    query = (
+        db.table("vendors")
+        .select("id, name, category, latitude, longitude, is_active")
+        .eq("is_active", True)
+    )
+    if mine and user.role != "admin":
+        query = query.eq("owner_id", user.id)
+    result = query.order("name").execute()
+    return {"vendors": result.data}
+
+
 @router.get("")
 def list_deals(
     deal_status: DealStatus | None = Query(default=None, alias="status"),
@@ -187,7 +223,7 @@ def list_deals(
     start, end = page_range(page, page_size)
     result = query.order("created_at", desc=True).range(start, end).execute()
     return {
-        "deals": result.data,
+        "deals": attach_vendor_names(result.data),
         "total": result.count or 0,
         "page": page,
         "page_size": page_size,
@@ -200,7 +236,7 @@ def get_deal(deal_id: UUID, user: CurrentUser = Depends(get_current_user)):
     if not can_view(deal, user):
         # 404, not 403: do not reveal that a student-only deal exists.
         raise HTTPException(status_code=404, detail="Deal not found")
-    return {"deal": deal}
+    return {"deal": attach_vendor_names([deal])[0]}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
