@@ -1,0 +1,134 @@
+// 3.2 Store Deals screen: shown after tapping a vendor pin on the map or a store name.
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Screen from '../../components/Screen';
+import FilterChips from '../../components/FilterChips';
+import MessageBanner from '../../components/MessageBanner';
+import DealCard from '../../components/discovery/DealCard';
+import { formatDistance, getVendorDeals } from '../../services/discoveryApi';
+import { colors, spacing } from '../../theme';
+
+const STORE_SORT_OPTIONS = [
+  { value: 'price_asc', label: 'Lowest price' },
+  { value: 'discount_desc', label: 'Biggest discount' },
+  { value: 'expiry_asc', label: 'Expiring soon' },
+  { value: 'newest', label: 'Newest' },
+];
+
+export default function VendorDealsScreen({ route }) {
+  const { vendorId, userLocation } = route.params || {};
+  const [sortBy, setSortBy] = useState('price_asc');
+  const [vendor, setVendor] = useState(null);
+  const [deals, setDeals] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState(null);
+
+  const fetchVendorDeals = useCallback(async () => {
+    if (!vendorId) return { vendor: null, deals: [] };
+    return getVendorDeals(vendorId, {
+      lat: userLocation?.lat,
+      lng: userLocation?.lng,
+      sort_by: sortBy,
+    });
+  }, [vendorId, userLocation, sortBy]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchVendorDeals()
+      .then((data) => {
+        if (cancelled) return;
+        setVendor(data.vendor || null);
+        setDeals(data.deals || []);
+        setErrorMsg(null);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setErrorMsg(err?.message || 'Failed to load store deals.');
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchVendorDeals]);
+
+  const handleRefresh = useCallback(() => {
+    setRefreshing(true);
+    fetchVendorDeals()
+      .then((data) => {
+        setVendor(data.vendor || null);
+        setDeals(data.deals || []);
+        setErrorMsg(null);
+      })
+      .catch((err) => {
+        setErrorMsg(err?.message || 'Failed to load store deals.');
+      })
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
+  }, [fetchVendorDeals]);
+
+  const distanceLabel = formatDistance(vendor?.distance_km);
+
+  return (
+    <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+      {vendor ? (
+        <View style={styles.headerCard}>
+          <Text style={styles.vendorName}>{vendor.name?.trim()}</Text>
+          <Text style={styles.vendorMeta}>
+            {vendor.category || 'Store'}
+            {distanceLabel ? ` • ${distanceLabel} away` : ''}
+          </Text>
+          {vendor.latitude !== null && vendor.longitude !== null ? (
+            <Text style={styles.coords}>
+              GPS: {Number(vendor.latitude).toFixed(4)}, {Number(vendor.longitude).toFixed(4)}
+            </Text>
+          ) : null}
+        </View>
+      ) : null}
+
+      <FilterChips options={STORE_SORT_OPTIONS} value={sortBy} onChange={setSortBy} />
+      <MessageBanner type="error" message={errorMsg} />
+
+      {loading ? (
+        <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
+      ) : deals.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyText}>No active deals at this store right now.</Text>
+        </View>
+      ) : (
+        deals.map((deal) => <DealCard key={deal.id} deal={deal} />)
+      )}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  headerCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.md,
+  },
+  vendorName: { fontSize: 20, fontWeight: '800', color: colors.text },
+  vendorMeta: { fontSize: 14, color: colors.primary, fontWeight: '600', marginTop: 4 },
+  coords: { fontSize: 12, color: colors.textMuted, marginTop: 4 },
+  loader: { marginVertical: spacing.xl },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+  },
+  emptyText: { fontSize: 14, color: colors.textMuted },
+});
