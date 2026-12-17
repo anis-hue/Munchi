@@ -32,14 +32,10 @@ export default function HomeScreen({ navigation }) {
         </View>
       ) : null}
 
-      <PrimaryButton title="Browse deals" onPress={() => navigation.navigate('DealsList')} />
-      {profile?.role === 'vendor' || profile?.role === 'admin' ? (
-        <PrimaryButton
-          title="Manage deals"
-          variant="secondary"
-          onPress={() => navigation.navigate('ManageDeals')}
-        />
-      ) : null}
+      <PrimaryButton
+        title="Discover nearby deals"
+        onPress={() => navigation.navigate('DiscoverDeals')}
+      />
       {profile?.role === 'admin' ? (
         <PrimaryButton
           title="Admin dashboard"

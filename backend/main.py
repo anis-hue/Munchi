@@ -1,8 +1,15 @@
 import os
+import sys
+from pathlib import Path
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from routers import admin, deals, users, verification
+
+BACKEND_DIR = str(Path(__file__).resolve().parent)
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from routers import admin, deals, discovery, users, verification  # noqa: E402
 
 load_dotenv()
 
@@ -17,6 +24,7 @@ app.add_middleware(
 )
 
 app.include_router(deals.router, prefix="/deals", tags=["Deals"])
+app.include_router(discovery.router, prefix="/discovery", tags=["Discovery"])
 app.include_router(users.router, prefix="/users", tags=["Users"])
 app.include_router(verification.router, prefix="/verification", tags=["Student verification"])
 app.include_router(admin.router, prefix="/admin", tags=["Admin"])
@@ -25,3 +33,9 @@ app.include_router(admin.router, prefix="/admin", tags=["Admin"])
 @app.get("/")
 def health_check():
     return {"status": "ok", "service": "Munchi Backend"}
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=8000)

@@ -12,7 +12,8 @@ reads and writes use the server-side service-role client, so the rules in
 this file are the real rules. The database also blocks direct writes from
 the app (see backend/sql/004_deals_module.sql).
 """
-
+import sys
+from pathlib import Path
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Literal
@@ -25,7 +26,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from core.supabase_admin import get_supabase_admin
 from dependencies.auth import CurrentUser, get_current_user, require_role
 
-router = APIRouter()
+BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
 
 DealStatus = Literal["active", "sold_out", "expired", "paused"]
 PRICE_TOLERANCE = Decimal("0.01")
