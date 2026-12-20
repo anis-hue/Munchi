@@ -30,6 +30,8 @@ BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+router = APIRouter()
+
 DealStatus = Literal["active", "sold_out", "expired", "paused"]
 PRICE_TOLERANCE = Decimal("0.01")
 MANAGER_ROLES = ("vendor", "admin")
