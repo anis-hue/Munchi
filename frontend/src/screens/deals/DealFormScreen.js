@@ -69,6 +69,7 @@ export default function DealFormScreen({ navigation, route }) {
     editingDeal ? Boolean(editingDeal.student_only) : true
   );
   const [status, setStatus] = useState(editingDeal?.status || 'active');
+  const [imageUrl, setImageUrl] = useState('');
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -132,6 +133,10 @@ export default function DealFormScreen({ navigation, route }) {
     if (!Number.isInteger(stock) || stock < 0 || stock > 100000) {
       nextErrors.stockQuantity = 'Stock must be a whole number (0 or more).';
     }
+    const link = imageUrl.trim();
+    if (link && !/^https?:\/\/\S+$/i.test(link)) {
+      nextErrors.imageUrl = 'Photo link must start with http:// or https://';
+    }
 
     return nextErrors;
   }
@@ -169,6 +174,7 @@ export default function DealFormScreen({ navigation, route }) {
             expiry_date: expiryDate.trim() || null,
             student_only: studentOnly,
             status,
+            image_url: imageUrl.trim() || null,
           },
         });
         navigation.popTo('ManageDeals', { message: `Created "${title.trim()}".` });
@@ -282,6 +288,15 @@ export default function DealFormScreen({ navigation, route }) {
             onChangeText={setExpiryDate}
             error={errors.expiryDate}
             placeholder="e.g. 2026-12-20"
+            autoCapitalize="none"
+          />
+
+          <FormInput
+            label="Photo link of the food (optional, https://...)"
+            value={imageUrl}
+            onChangeText={setImageUrl}
+            error={errors.imageUrl}
+            placeholder="Paste a link to a real photo of the food"
             autoCapitalize="none"
           />
 
