@@ -69,7 +69,7 @@ export default function DealFormScreen({ navigation, route }) {
     editingDeal ? Boolean(editingDeal.student_only) : true
   );
   const [status, setStatus] = useState(editingDeal?.status || 'active');
-  const [imageUrl, setImageUrl] = useState('');
+  const [imageUrl, setImageUrl] = useState(editingDeal?.image_url || '');
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -115,11 +115,10 @@ export default function DealFormScreen({ navigation, route }) {
       if (!Number.isFinite(orig) || orig <= 0 || orig > 10000) {
         nextErrors.originalPrice = 'Enter an original price greater than 0.';
       }
-      if (expiryDate.trim()) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate.trim())) {
-          nextErrors.expiryDate = 'Use YYYY-MM-DD format (e.g. 2026-12-20).';
-        }
-      }
+    }
+
+    if (expiryDate.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate.trim())) {
+      nextErrors.expiryDate = 'Use YYYY-MM-DD format (e.g. 2026-12-20).';
     }
 
     if (!Number.isFinite(disc) || disc < 0 || disc > 90) {
@@ -150,15 +149,26 @@ export default function DealFormScreen({ navigation, route }) {
     setSaving(true);
     try {
       if (isEdit) {
-        await apiRequest(`/deals/${editingDeal.id}`, {
-          method: 'PATCH',
-          body: {
-            discount_pct: Number(discountPct),
-            current_price: Number(currentPrice),
-            stock_quantity: Number(stockQuantity),
-            status,
-          },
-        });
+        const newExpiry = expiryDate.trim();
+        const body = {
+          discount_pct: Number(discountPct),
+          current_price: Number(currentPrice),
+          stock_quantity: Number(stockQuantity),
+          status,
+        };
+        // Only send the expiry when the vendor changed it, so an old deal
+        // can still be updated after its date has passed.
+        if (newExpiry !== (editingDeal.expiry_date || '')) {
+          if (newExpiry) body.expiry_date = newExpiry;
+          else body.clear_expiry = true;
+        }
+        // Photo: add or change it by pasting a link, or remove it by clearing the field.
+        const newPhoto = imageUrl.trim();
+        if (newPhoto !== (editingDeal.image_url || '')) {
+          if (newPhoto) body.image_url = newPhoto;
+          else body.clear_image = true;
+        }
+        await apiRequest(`/deals/${editingDeal.id}`, { method: 'PATCH', body });
         navigation.popTo('ManageDeals', { message: `Updated "${editingDeal.title}".` });
       } else {
         await apiRequest('/deals', {
@@ -280,18 +290,16 @@ export default function DealFormScreen({ navigation, route }) {
         keyboardType="number-pad"
       />
 
-      {!isEdit ? (
-        <>
-          <FormInput
-            label="Expiry date (optional, YYYY-MM-DD)"
-            value={expiryDate}
-            onChangeText={setExpiryDate}
-            error={errors.expiryDate}
-            placeholder="e.g. 2026-12-20"
-            autoCapitalize="none"
-          />
+      <FormInput
+        label="Expiry date (optional, YYYY-MM-DD)"
+        value={expiryDate}
+        onChangeText={setExpiryDate}
+        error={errors.expiryDate}
+        placeholder="e.g. 2026-12-20 (leave empty for no end date)"
+        autoCapitalize="none"
+      />
 
-          <FormInput
+      <FormInput
             label="Photo link of the food (optional, https://...)"
             value={imageUrl}
             onChangeText={setImageUrl}
@@ -300,6 +308,8 @@ export default function DealFormScreen({ navigation, route }) {
             autoCapitalize="none"
           />
 
+      {!isEdit ? (
+        <>
           <Text style={styles.label}>Who can see this deal?</Text>
           <FilterChips
             options={AUDIENCE_OPTIONS}
