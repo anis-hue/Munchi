@@ -10,6 +10,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
 import DealImage from '../../components/DealImage';
+import { TagPills, TagPicker, matchesTagFilter } from '../../components/DietTags';
 import ExpiryBadge from '../../components/ExpiryBadge';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
@@ -43,6 +44,9 @@ function DealCard({ deal, onPress, width }) {
 
       <View style={styles.cardBody}>
         <Text style={styles.title} numberOfLines={2}>{deal.title}</Text>
+        <View style={styles.tagRow}>
+          <TagPills tags={deal.tags} />
+        </View>
 
       <Text style={styles.vendor}>
         {deal.vendor_name || 'Campus Vendor'} · {formatCategory(deal.category)}
@@ -75,6 +79,7 @@ export default function DealsListScreen({ navigation }) {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(null);
+  const [tagFilter, setTagFilter] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
@@ -118,6 +123,7 @@ export default function DealsListScreen({ navigation }) {
     const needle = search.trim().toLowerCase();
     return deals.filter((deal) => {
       if (categoryFilter && deal.category !== categoryFilter) return false;
+      if (!matchesTagFilter(deal, tagFilter)) return false;
       if (!needle) return true;
       return (
         (deal.title || '').toLowerCase().includes(needle) ||
@@ -125,7 +131,7 @@ export default function DealsListScreen({ navigation }) {
         (deal.vendor_name || '').toLowerCase().includes(needle)
       );
     });
-  }, [deals, categoryFilter, search]);
+  }, [deals, categoryFilter, tagFilter, search]);
 
   function handleRefresh() {
     setRefreshing(true);
@@ -165,6 +171,12 @@ export default function DealsListScreen({ navigation }) {
         onChangeText={setSearch}
         placeholder="Search by food, shop, or category"
         autoCapitalize="none"
+      />
+
+      <TagPicker
+        selected={tagFilter}
+        onChange={setTagFilter}
+        label="Show deals that are"
       />
 
       {categoryOptions.length > 1 ? (
@@ -230,6 +242,7 @@ const styles = StyleSheet.create({
   },
   imageWrap: { position: 'relative' },
   cardBody: { padding: spacing.md },
+  tagRow: { marginTop: spacing.xs },
   cardPressed: { opacity: 0.9 },
   cardHeader: {
     flexDirection: 'row',

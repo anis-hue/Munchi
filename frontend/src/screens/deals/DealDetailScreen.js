@@ -8,6 +8,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import StatusBadge from '../../components/StatusBadge';
 import DealImage from '../../components/DealImage';
+import { TagPills } from '../../components/DietTags';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
 import { expiryLabel } from '../../lib/expiry';
@@ -95,6 +96,7 @@ export default function DealDetailScreen({ navigation, route }) {
             </View>
 
             <Text style={styles.title}>{deal.title}</Text>
+            <TagPills tags={deal.tags} />
             <Text style={styles.vendor}>{deal.vendor_name || 'Campus Vendor'}</Text>
 
             <View style={styles.priceBox}>

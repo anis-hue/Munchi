@@ -7,8 +7,14 @@ import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
+import { TagPicker } from '../../components/DietTags';
 import { apiRequest } from '../../lib/api';
 import { colors, spacing } from '../../theme';
+
+// Compares tag lists regardless of order.
+function sortedKey(list) {
+  return [...(list || [])].sort().join(',');
+}
 
 const CATEGORY_PRESETS = [
   'Ready-to-Eat',
@@ -70,6 +76,7 @@ export default function DealFormScreen({ navigation, route }) {
   );
   const [status, setStatus] = useState(editingDeal?.status || 'active');
   const [imageUrl, setImageUrl] = useState(editingDeal?.image_url || '');
+  const [tags, setTags] = useState(editingDeal?.tags || []);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -168,6 +175,7 @@ export default function DealFormScreen({ navigation, route }) {
           if (newPhoto) body.image_url = newPhoto;
           else body.clear_image = true;
         }
+        if (sortedKey(tags) !== sortedKey(editingDeal.tags)) body.tags = tags;
         await apiRequest(`/deals/${editingDeal.id}`, { method: 'PATCH', body });
         navigation.popTo('ManageDeals', { message: `Updated "${editingDeal.title}".` });
       } else {
@@ -185,6 +193,7 @@ export default function DealFormScreen({ navigation, route }) {
             student_only: studentOnly,
             status,
             image_url: imageUrl.trim() || null,
+            tags,
           },
         });
         navigation.popTo('ManageDeals', { message: `Created "${title.trim()}".` });
@@ -307,6 +316,8 @@ export default function DealFormScreen({ navigation, route }) {
             placeholder="Paste a link to a real photo of the food"
             autoCapitalize="none"
           />
+
+      <TagPicker selected={tags} onChange={setTags} label="Dietary & halal tags (optional)" />
 
       {!isEdit ? (
         <>
