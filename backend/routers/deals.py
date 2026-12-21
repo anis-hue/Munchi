@@ -33,6 +33,8 @@ if BACKEND_DIR not in sys.path:
 router = APIRouter()
 
 DealStatus = Literal["active", "sold_out", "expired", "paused"]
+DealTag = Literal["halal", "veg", "no_nuts", "spicy"]
+MAX_TAGS = 4
 PRICE_TOLERANCE = Decimal("0.01")
 MANAGER_ROLES = ("vendor", "admin")
 
@@ -78,6 +80,7 @@ class DealCreate(BaseModel):
     student_only: bool = True
     status: DealStatus = "active"
     image_url: str | None = Field(default=None, max_length=500)
+    tags: list[DealTag] = Field(default_factory=list, max_length=MAX_TAGS)
 
     @field_validator("image_url")
     @classmethod
@@ -109,6 +112,8 @@ class DealUpdate(BaseModel):
     image_url: str | None = Field(default=None, max_length=500)
     # Set true to remove the photo (an empty image_url is not allowed).
     clear_image: bool = False
+    # Full list of tags to set (an empty list removes all tags).
+    tags: list[DealTag] | None = Field(default=None, max_length=MAX_TAGS)
 
     @field_validator("image_url")
     @classmethod
