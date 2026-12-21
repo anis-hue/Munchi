@@ -7,6 +7,7 @@ import Screen from '../../components/Screen';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import StatusBadge from '../../components/StatusBadge';
+import DealImage from '../../components/DealImage';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
 import { colors, spacing } from '../../theme';
@@ -79,6 +80,9 @@ export default function DealDetailScreen({ navigation, route }) {
 
       {deal ? (
         <>
+          <View style={styles.photoCard}>
+            <DealImage uri={deal.image_url} category={deal.category} height={220} />
+          </View>
           <View style={styles.card}>
             <View style={styles.badges}>
               <StatusBadge type="dealStatus" value={deal.status} />
@@ -126,6 +130,14 @@ export default function DealDetailScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  photoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.md,
+  },
   loader: { marginVertical: spacing.xl },
   card: {
     backgroundColor: colors.surface,
