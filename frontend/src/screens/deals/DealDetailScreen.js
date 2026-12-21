@@ -10,6 +10,7 @@ import StatusBadge from '../../components/StatusBadge';
 import DealImage from '../../components/DealImage';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
+import { expiryLabel } from '../../lib/expiry';
 import { colors, spacing } from '../../theme';
 
 function formatMoney(value) {
@@ -110,7 +111,10 @@ export default function DealDetailScreen({ navigation, route }) {
           <View style={styles.card}>
             <DetailRow label="Category" value={deal.category || '-'} />
             <DetailRow label="Stock available" value={String(deal.stock_quantity)} />
-            <DetailRow label="Expiry date" value={deal.expiry_date || 'No expiry set'} />
+            <DetailRow
+              label="Availability"
+              value={expiryLabel(deal.expiry_date)?.text || 'No end date set'}
+            />
             <DetailRow
               label="Audience"
               value={deal.student_only ? 'Verified USM students' : 'Everyone'}
