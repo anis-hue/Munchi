@@ -10,6 +10,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
 import DealImage from '../../components/DealImage';
+import ExpiryBadge from '../../components/ExpiryBadge';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
 import { colors, spacing } from '../../theme';
@@ -56,9 +57,7 @@ function DealCard({ deal, onPress, width }) {
 
       <View style={styles.metaRow}>
         <Text style={styles.metaText}>{deal.stock_quantity} left</Text>
-        {deal.expiry_date ? (
-          <Text style={styles.metaText}>Expires {deal.expiry_date}</Text>
-        ) : null}
+        {deal.expiry_date ? <ExpiryBadge expiryDate={deal.expiry_date} /> : null}
         {deal.student_only ? (
           <View style={styles.studentPill}>
             <Text style={styles.studentPillText}>Student only</Text>
