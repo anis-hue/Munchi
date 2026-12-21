@@ -36,6 +36,20 @@ export default function HomeScreen({ navigation }) {
         title="Discover nearby deals"
         onPress={() => navigation.navigate('DiscoverDeals')}
       />
+      {profile?.role === 'student' ? (
+        <PrimaryButton
+          title="Browse deals"
+          variant="secondary"
+          onPress={() => navigation.navigate('DealsList')}
+        />
+      ) : null}
+      {profile?.role === 'vendor' || profile?.role === 'admin' ? (
+        <PrimaryButton
+          title="Manage deals"
+          variant="secondary"
+          onPress={() => navigation.navigate('ManageDeals')}
+        />
+      ) : null}
       {profile?.role === 'admin' ? (
         <PrimaryButton
           title="Admin dashboard"

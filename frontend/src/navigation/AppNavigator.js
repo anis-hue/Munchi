@@ -62,6 +62,8 @@ export default function AppNavigator() {
             component={VendorDealsScreen}
             options={({ route }) => ({ title: route.params?.vendorName || 'Store deals' })}
           />
+          <Stack.Screen name="DealsList" component={DealsListScreen} options={{ title: 'Browse deals' }} />
+          <Stack.Screen name="DealDetail" component={DealDetailScreen} options={{ title: 'Deal details' }} />
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'My profile' }} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Edit profile' }} />
           <Stack.Screen
