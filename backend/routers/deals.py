@@ -21,7 +21,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from postgrest.exceptions import APIError
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from core.supabase_admin import get_supabase_admin
 from dependencies.auth import CurrentUser, get_current_user, require_role
@@ -77,6 +77,16 @@ class DealCreate(BaseModel):
     expiry_date: date | None = None
     student_only: bool = True
     status: DealStatus = "active"
+    image_url: str | None = Field(default=None, max_length=500)
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        if not value.lower().startswith(("http://", "https://")):
+            raise ValueError("Photo link must start with http:// or https://")
+        return value
 
     @model_validator(mode="after")
     def check_rules(self):

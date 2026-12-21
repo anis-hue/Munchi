@@ -2,13 +2,14 @@
 // Verified students and admins see student-only deals automatically;
 // the backend enforces this rule in GET /deals.
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Screen from '../../components/Screen';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
+import DealImage from '../../components/DealImage';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
 import { colors, spacing } from '../../theme';
@@ -23,21 +24,24 @@ function formatCategory(value) {
   return value.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function DealCard({ deal, onPress }) {
+function DealCard({ deal, onPress, width }) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
       accessibilityRole="button"
     >
-      <View style={styles.cardHeader}>
-        <Text style={styles.title}>{deal.title}</Text>
+      <View style={styles.imageWrap}>
+        <DealImage uri={deal.image_url} category={deal.category} />
         {deal.discount_pct > 0 ? (
           <View style={styles.discountBadge}>
             <Text style={styles.discountText}>-{Math.round(deal.discount_pct)}%</Text>
           </View>
         ) : null}
       </View>
+
+      <View style={styles.cardBody}>
+        <Text style={styles.title} numberOfLines={2}>{deal.title}</Text>
 
       <Text style={styles.vendor}>
         {deal.vendor_name || 'Campus Vendor'} · {formatCategory(deal.category)}
@@ -61,6 +65,7 @@ function DealCard({ deal, onPress }) {
           </View>
         ) : null}
       </View>
+      </View>
     </Pressable>
   );
 }
@@ -75,6 +80,9 @@ export default function DealsListScreen({ navigation }) {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
+  const { width: windowWidth } = useWindowDimensions();
+  // Two cards side by side on wide screens (web/tablet), one on phones.
+  const cardWidth = windowWidth >= 720 ? '48.5%' : '100%';
   const canManage = profile?.role === 'vendor' || profile?.role === 'admin';
   const isUnverifiedStudent =
     profile?.role === 'student' && profile?.verification_status !== 'approved';
@@ -189,13 +197,16 @@ export default function DealsListScreen({ navigation }) {
         </View>
       ) : null}
 
-      {filteredDeals.map((deal) => (
-        <DealCard
-          key={deal.id}
-          deal={deal}
-          onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
-        />
-      ))}
+      <View style={styles.grid}>
+        {filteredDeals.map((deal) => (
+          <DealCard
+            key={deal.id}
+            deal={deal}
+            width={cardWidth}
+            onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
+          />
+        ))}
+      </View>
     </Screen>
   );
 }
@@ -205,14 +216,21 @@ const styles = StyleSheet.create({
   verifyBox: { marginBottom: spacing.md },
   loader: { marginVertical: spacing.xl },
   count: { fontSize: 13, color: colors.textMuted, marginBottom: spacing.sm },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: spacing.md,
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
   },
+  imageWrap: { position: 'relative' },
+  cardBody: { padding: spacing.md },
   cardPressed: { opacity: 0.9 },
   cardHeader: {
     flexDirection: 'row',
@@ -222,6 +240,9 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, fontSize: 17, fontWeight: '700', color: colors.text },
   discountBadge: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
     backgroundColor: '#FFEDD5',
     borderRadius: 999,
     paddingHorizontal: 8,
