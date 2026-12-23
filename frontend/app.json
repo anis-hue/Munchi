@@ -23,6 +23,12 @@
     "plugins": [
       "expo-sqlite",
       [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Munchi to use the camera to scan student QR codes at the counter."
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Allow Munchi to use your location to discover nearby surplus food deals."
