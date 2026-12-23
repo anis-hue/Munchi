@@ -7,8 +7,14 @@ import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
+import { TagPicker } from '../../components/DietTags';
 import { apiRequest } from '../../lib/api';
 import { colors, spacing } from '../../theme';
+
+// Compares tag lists regardless of order.
+function sortedKey(list) {
+  return [...(list || [])].sort().join(',');
+}
 
 const CATEGORY_PRESETS = [
   'Ready-to-Eat',
@@ -69,6 +75,8 @@ export default function DealFormScreen({ navigation, route }) {
     editingDeal ? Boolean(editingDeal.student_only) : true
   );
   const [status, setStatus] = useState(editingDeal?.status || 'active');
+  const [imageUrl, setImageUrl] = useState(editingDeal?.image_url || '');
+  const [tags, setTags] = useState(editingDeal?.tags || []);
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -114,11 +122,10 @@ export default function DealFormScreen({ navigation, route }) {
       if (!Number.isFinite(orig) || orig <= 0 || orig > 10000) {
         nextErrors.originalPrice = 'Enter an original price greater than 0.';
       }
-      if (expiryDate.trim()) {
-        if (!/^\d{4}-\d{2}-\d{2}$/.test(expiryDate.trim())) {
-          nextErrors.expiryDate = 'Use YYYY-MM-DD format (e.g. 2026-12-20).';
-        }
-      }
+    }
+
+    if (expiryDate.trim() && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate.trim())) {
+      nextErrors.expiryDate = 'Use YYYY-MM-DD format (e.g. 2026-12-20).';
     }
 
     if (!Number.isFinite(disc) || disc < 0 || disc > 90) {
@@ -131,6 +138,10 @@ export default function DealFormScreen({ navigation, route }) {
     }
     if (!Number.isInteger(stock) || stock < 0 || stock > 100000) {
       nextErrors.stockQuantity = 'Stock must be a whole number (0 or more).';
+    }
+    const link = imageUrl.trim();
+    if (link && !/^https?:\/\/\S+$/i.test(link)) {
+      nextErrors.imageUrl = 'Photo link must start with http:// or https://';
     }
 
     return nextErrors;
@@ -145,15 +156,27 @@ export default function DealFormScreen({ navigation, route }) {
     setSaving(true);
     try {
       if (isEdit) {
-        await apiRequest(`/deals/${editingDeal.id}`, {
-          method: 'PATCH',
-          body: {
-            discount_pct: Number(discountPct),
-            current_price: Number(currentPrice),
-            stock_quantity: Number(stockQuantity),
-            status,
-          },
-        });
+        const newExpiry = expiryDate.trim();
+        const body = {
+          discount_pct: Number(discountPct),
+          current_price: Number(currentPrice),
+          stock_quantity: Number(stockQuantity),
+          status,
+        };
+        // Only send the expiry when the vendor changed it, so an old deal
+        // can still be updated after its date has passed.
+        if (newExpiry !== (editingDeal.expiry_date || '')) {
+          if (newExpiry) body.expiry_date = newExpiry;
+          else body.clear_expiry = true;
+        }
+        // Photo: add or change it by pasting a link, or remove it by clearing the field.
+        const newPhoto = imageUrl.trim();
+        if (newPhoto !== (editingDeal.image_url || '')) {
+          if (newPhoto) body.image_url = newPhoto;
+          else body.clear_image = true;
+        }
+        if (sortedKey(tags) !== sortedKey(editingDeal.tags)) body.tags = tags;
+        await apiRequest(`/deals/${editingDeal.id}`, { method: 'PATCH', body });
         navigation.popTo('ManageDeals', { message: `Updated "${editingDeal.title}".` });
       } else {
         await apiRequest('/deals', {
@@ -169,6 +192,8 @@ export default function DealFormScreen({ navigation, route }) {
             expiry_date: expiryDate.trim() || null,
             student_only: studentOnly,
             status,
+            image_url: imageUrl.trim() || null,
+            tags,
           },
         });
         navigation.popTo('ManageDeals', { message: `Created "${title.trim()}".` });
@@ -274,17 +299,28 @@ export default function DealFormScreen({ navigation, route }) {
         keyboardType="number-pad"
       />
 
-      {!isEdit ? (
-        <>
-          <FormInput
-            label="Expiry date (optional, YYYY-MM-DD)"
-            value={expiryDate}
-            onChangeText={setExpiryDate}
-            error={errors.expiryDate}
-            placeholder="e.g. 2026-12-20"
+      <FormInput
+        label="Expiry date (optional, YYYY-MM-DD)"
+        value={expiryDate}
+        onChangeText={setExpiryDate}
+        error={errors.expiryDate}
+        placeholder="e.g. 2026-12-20 (leave empty for no end date)"
+        autoCapitalize="none"
+      />
+
+      <FormInput
+            label="Photo link of the food (optional, https://...)"
+            value={imageUrl}
+            onChangeText={setImageUrl}
+            error={errors.imageUrl}
+            placeholder="Paste a link to a real photo of the food"
             autoCapitalize="none"
           />
 
+      <TagPicker selected={tags} onChange={setTags} label="Dietary & halal tags (optional)" />
+
+      {!isEdit ? (
+        <>
           <Text style={styles.label}>Who can see this deal?</Text>
           <FilterChips
             options={AUDIENCE_OPTIONS}
