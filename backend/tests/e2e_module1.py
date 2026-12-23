@@ -15,6 +15,7 @@ Requires SQL files 001-003 to have been run, and SUPABASE_URL, SUPABASE_KEY
 (publishable) and SUPABASE_SERVICE_ROLE_KEY in the project's .env file.
 """
 
+import contextlib
 import os
 import secrets
 import sys
@@ -72,10 +73,14 @@ def make_user(kind: str, metadata: dict, domain: str = "example.com") -> dict:
 
 
 def delete_leftover_test_users() -> None:
-    """Remove munchi-e2e accounts left by an earlier, interrupted run."""
+    """Remove munchi-e2e accounts and users rows left by earlier runs."""
     for user in service.auth.admin.list_users(per_page=1000):
         if (user.email or "").startswith(TEST_PREFIX):
             delete_test_user(user.id)
+    # Rows whose login account is already gone (see delete_test_user).
+    leftovers = service.table("users").select("id").ilike("email", f"{TEST_PREFIX}%").execute().data
+    for row in leftovers:
+        delete_test_user(row["id"])
 
 
 def delete_test_user(user_id: str) -> None:
@@ -85,7 +90,12 @@ def delete_test_user(user_id: str) -> None:
         service.table("student_verifications").update({"reviewed_by": None}).eq("reviewed_by", user_id).execute()
     except Exception:
         pass  # table missing: nothing to unlink
-    service.auth.admin.delete_user(user_id)
+    # Deleting the login account does NOT remove the public.users row (the
+    # team's users table has no cascade link to auth.users), so remove both.
+    # Its student_verifications rows go with it (ON DELETE CASCADE).
+    service.table("users").delete().eq("id", user_id).execute()
+    with contextlib.suppress(Exception):  # may already be gone
+        service.auth.admin.delete_user(user_id)
 
 
 def run_tests() -> None:
@@ -235,7 +245,9 @@ if __name__ == "__main__":
                 print(f"  Could not delete {user_id}: {error}")
         left = [u.email for u in service.auth.admin.list_users(per_page=1000)
                 if (u.email or "").startswith(TEST_PREFIX)]
-        print("  All test accounts removed." if not left else f"  Still present: {left}")
+        left += [r["email"] for r in service.table("users").select("email")
+                 .ilike("email", f"{TEST_PREFIX}%").execute().data]
+        print("  All test accounts and users rows removed." if not left else f"  Still present: {left}")
 
     passed = sum(ok for ok, _ in results)
     print(f"\n{passed}/{len(results)} checks passed")
