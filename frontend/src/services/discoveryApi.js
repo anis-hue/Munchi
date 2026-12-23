@@ -1,6 +1,7 @@
 // API helpers and formatters for Module 3 (GPS & Deals Discovery).
 // Uses EXPO_PUBLIC_API_URL from frontend/.env.local when configured.
 import { Platform } from 'react-native';
+import { supabase } from '../lib/supabase';
 
 const DEFAULT_API_URL = Platform.OS === 'android' ? 'http://10.0.2.2:8000' : 'http://127.0.0.1:8000';
 
@@ -27,9 +28,13 @@ function buildQuery(params) {
 
 async function requestJson(path, params) {
   const url = `${getApiBaseUrl()}${path}${buildQuery(params)}`;
+  const { data: sessionData } = await supabase.auth.getSession();
+  const token = sessionData?.session?.access_token;
   let response;
   try {
-    response = await fetch(url);
+    response = await fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    });
   } catch {
     throw new Error(
       `Cannot reach Munchi backend at ${getApiBaseUrl()}. Make sure FastAPI is running and EXPO_PUBLIC_API_URL is set.`

@@ -10,6 +10,16 @@ if str(BACKEND_DIR) not in sys.path:
 
 from main import app  # noqa: E402
 from routers.discovery import haversine_km  # noqa: E402
+from dependencies.auth import CurrentUser, get_current_user  # noqa: E402
+
+
+def _user(role, status="approved"):
+    return CurrentUser(
+        id="u1",
+        email="a@b.c",
+        email_confirmed=True,
+        profile={"role": role, "verification_status": status},
+    )
 
 SAMPLE_VENDORS = [
     {
@@ -158,6 +168,27 @@ class _FakeSupabase:
 class DiscoveryRouterTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+        self._login("student")
+        self.addCleanup(app.dependency_overrides.clear)
+
+    def _login(self, role, status="approved"):
+        app.dependency_overrides[get_current_user] = lambda: _user(role, status)
+
+    @patch("routers.discovery.get_supabase_admin", return_value=_FakeSupabase())
+    def test_viewer_rules(self, _mock_supabase):
+        def prices(query=""):
+            deals = self.client.get(f"/discovery/deals{query}").json()["deals"]
+            return {d["id"]: d["current_price"] for d in deals}
+
+        self.assertEqual(set(prices()), {"d1", "d2", "d3"})
+        self._login("student", "unverified")
+        self.assertEqual(set(prices()), {"d3"})
+        self._login("vendor")
+        self.assertEqual(set(prices()), {"d3"})
+
+    def test_login_required(self):
+        app.dependency_overrides.clear()
+        self.assertEqual(self.client.get("/discovery/deals").status_code, 401)
 
     def test_haversine_known_distance(self):
         dist = haversine_km(5.3558, 100.3019, 5.3554, 100.3016)

@@ -3,13 +3,14 @@ import math
 import sys
 from pathlib import Path
 from typing import Any, Optional
-from fastapi import APIRouter, HTTPException, Query  # type: ignore[import-not-found]
+from fastapi import APIRouter, Depends, HTTPException, Query  # type: ignore[import-not-found]
 
 BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 from core.supabase_admin import get_supabase_admin  # noqa: E402
+from dependencies.auth import CurrentUser, get_current_user  # noqa: E402
 
 router = APIRouter()
 
@@ -22,6 +23,11 @@ VALID_SORT_OPTIONS = {
     "expiry_asc",
     "newest",
 }
+
+
+def _sees_student_deals(user: CurrentUser) -> bool:
+    """Same rule as the deals list: only verified students and admins."""
+    return user.role == "admin" or user.is_verified_student
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -203,6 +209,7 @@ def discover_deals(
         default="distance",
         description="Sort order: distance, price_asc, price_desc, discount_desc, expiry_asc, newest",
     ),
+    user: CurrentUser = Depends(get_current_user),
 ):
     """Discover nearby active food deals with GPS distance calculation, search, and filters."""
     if sort_by not in VALID_SORT_OPTIONS:
@@ -225,15 +232,17 @@ def discover_deals(
         query = query.eq("vendor_id", vendor_id)
     if student_only is not None:
         query = query.eq("student_only", student_only)
-    if max_price is not None:
-        query = query.lte("current_price", max_price)
-    if min_discount_pct is not None:
-        query = query.gte("discount_pct", min_discount_pct)
+    if not _sees_student_deals(user):
+        query = query.eq("student_only", False)
     if not include_out_of_stock:
         query = query.gt("stock_quantity", 0)
 
     response = query.execute()
     rows = response.data or []
+    if max_price is not None:
+        rows = [r for r in rows if float(r["current_price"]) <= max_price]
+    if min_discount_pct is not None:
+        rows = [r for r in rows if float(r["discount_pct"]) >= min_discount_pct]
 
     normalized_category = category.strip().lower() if category and category.strip() else None
     normalized_vendor_cat = (
@@ -292,6 +301,7 @@ def discover_vendors(
         default=False,
         description="Return only vendors that currently have at least one active in-stock deal",
     ),
+    user: CurrentUser = Depends(get_current_user),
 ):
     """Discover active nearby stores/vendors for map pins with active deal summaries."""
     has_coordinates = _validate_coordinates(lat, lng, max_distance_km)
@@ -306,11 +316,13 @@ def discover_vendors(
         .eq("status", "active")
         .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
         .gt("stock_quantity", 0)
-        .execute()
     )
+    if not _sees_student_deals(user):
+        deals_resp = deals_resp.eq("student_only", False)
+    deals_resp = deals_resp.execute()
 
     vendor_stats: dict[str, dict[str, Any]] = {}
-    for deal in deals_resp.data or []:
+    for deal in (deals_resp.data or []):
         vid = deal.get("vendor_id")
         if not vid:
             continue
@@ -394,6 +406,7 @@ def get_vendor_deals(
         default="price_asc",
         description="Sort order: price_asc, price_desc, discount_desc, expiry_asc, newest",
     ),
+    user: CurrentUser = Depends(get_current_user),
 ):
     """Fetch a vendor's profile and active deals when a user selects a store on the map."""
     if sort_by not in VALID_SORT_OPTIONS:
@@ -425,6 +438,8 @@ def get_vendor_deals(
     if not include_out_of_stock:
         deals_query = deals_query.gt("stock_quantity", 0)
 
+    if not _sees_student_deals(user):
+        deals_query = deals_query.eq("student_only", False)
     deals_resp = deals_query.execute()
     deals = [
         {**deal, "distance_km": vendor["distance_km"]}
@@ -440,18 +455,20 @@ def get_vendor_deals(
 
 
 @router.get("/categories")
-def list_discovery_categories():
+def list_discovery_categories(user: CurrentUser = Depends(get_current_user)):
     """Return available deal and vendor categories from active listings."""
     supabase = get_supabase_admin()
     today = date.today().isoformat()
-    deals_resp = (
+    deals_query = (
         supabase.table("deals")
         .select("category")
         .eq("status", "active")
         .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
         .gt("stock_quantity", 0)
-        .execute()
     )
+    if not _sees_student_deals(user):
+        deals_query = deals_query.eq("student_only", False)
+    deals_resp = deals_query.execute()
     vendors_resp = supabase.table("vendors").select("category").eq("is_active", True).execute()
 
     deal_categories = sorted(
