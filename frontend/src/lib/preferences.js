@@ -1,0 +1,121 @@
+// Food preferences: the chip groups shown on the picker screen, and the rules
+// that decide whether a deal matches a chosen preference.
+//
+// Matching never hides a deal. Browse Deals only sorts matching deals first.
+//
+// Honest limits:
+//   * Deals have no field for "no pork / lard", "dairy-free" or "supper", so
+//     those chips are saved but never match a deal yet.
+//   * Taste and meal-type chips match by keywords in the deal title and
+//     category, so they are a best guess.
+
+export const PREFERENCE_GROUPS = [
+  {
+    title: 'Dietary',
+    options: [
+      { key: 'halal', label: 'Halal' },
+      { key: 'vegetarian', label: 'Vegetarian' },
+      { key: 'no_pork_lard', label: 'No pork / lard' },
+      { key: 'dairy_free', label: 'Dairy-free' },
+      { key: 'nut_free', label: 'Nut-free' },
+    ],
+  },
+  {
+    title: 'Taste',
+    options: [
+      { key: 'spicy', label: 'Spicy' },
+      { key: 'sweet', label: 'Sweet / dessert' },
+      { key: 'savory', label: 'Savory' },
+      { key: 'comfort_food', label: 'Comfort food' },
+    ],
+  },
+  {
+    title: 'Meal type',
+    options: [
+      { key: 'rice_mains', label: 'Rice & mains' },
+      { key: 'noodles', label: 'Noodles' },
+      { key: 'snacks_pastries', label: 'Snacks & pastries' },
+      { key: 'drinks_coffee', label: 'Drinks & coffee' },
+      { key: 'ready_to_eat', label: 'Ready-to-eat' },
+      { key: 'groceries', label: 'Groceries' },
+    ],
+  },
+  {
+    title: 'Budget & time',
+    options: [
+      { key: 'under_rm5', label: 'Under RM5' },
+      { key: 'half_off_plus', label: '50% off+' },
+      { key: 'supper', label: 'Supper' },
+    ],
+  },
+];
+
+export const PREFERENCE_LABELS = Object.fromEntries(
+  PREFERENCE_GROUPS.flatMap((group) => group.options.map((option) => [option.key, option.label]))
+);
+
+// Keyword rules for chips that depend on the deal's title or category.
+const KEYWORDS = {
+  sweet: /\b(sweet|dessert|cake|kuih|donut|ice cream|cendol|chocolate)\b/,
+  savory: /\b(savory|savoury|goreng|nasi|rice|curry)\b/,
+  comfort_food: /\b(comfort|soup|bubur|porridge|nasi|curry)\b/,
+  rice_mains: /\b(nasi|rice|mains?)\b/,
+  noodles: /\b(noodles?|mee|laksa|kuey teow|bihun|pasta|mee goreng)\b/,
+  snacks_pastries: /\b(pastry|pastries|bread|roti|bun|buns|snack|puff|croissant)\b/,
+  drinks_coffee: /\b(drinks?|coffee|kopi|teh|tea|juice|beverage)\b/,
+  groceries: /\b(grocery|groceries|mart|pantry|pack)\b/,
+};
+
+// Category values from the deal form (free text is allowed too).
+const CATEGORY_MATCH = {
+  ready_to_eat: ['ready-to-eat', 'ready to eat', 'surplus meal'],
+  snacks_pastries: ['bakery'],
+  groceries: ['near-expiry grocery', 'grocery'],
+  rice_mains: ['rice & mains', 'rice and mains'],
+};
+
+// Returns true if this deal matches one preference key.
+export function dealMatchesPreference(deal, key) {
+  const title = (deal.title || '').toLowerCase();
+  const category = (deal.category || '').toLowerCase();
+  const text = `${title} ${category}`;
+  const tags = deal.tags || [];
+
+  switch (key) {
+    case 'halal':
+      return tags.includes('halal');
+    case 'vegetarian':
+      return tags.includes('veg');
+    case 'nut_free':
+      return tags.includes('no_nuts');
+    case 'spicy':
+      return tags.includes('spicy');
+    case 'under_rm5':
+      return Number(deal.current_price) < 5;
+    case 'half_off_plus':
+      return Number(deal.discount_pct) >= 50;
+    case 'no_pork_lard':
+    case 'dairy_free':
+    case 'supper':
+      return false; // no data on deals yet
+    default: {
+      if ((CATEGORY_MATCH[key] || []).includes(category)) return true;
+      const rule = KEYWORDS[key];
+      return rule ? rule.test(text) : false;
+    }
+  }
+}
+
+// The preferences a deal matches, out of the student's picks.
+export function matchedPreferences(deal, preferences) {
+  return (preferences || []).filter((key) => dealMatchesPreference(deal, key));
+}
+
+// Stable sort: deals with more matches come first, the rest keep their order.
+export function sortByPreferences(deals, preferences) {
+  if (!preferences || preferences.length === 0) return deals;
+  return deals
+    .map((deal, index) => ({ deal, index, score: matchedPreferences(deal, preferences).length }))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((entry) => entry.deal);
+}
