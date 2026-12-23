@@ -98,6 +98,13 @@ export default function ProfileScreen({ navigation, route }) {
         </View>
       ) : null}
 
+      {isStudent ? (
+        <PrimaryButton
+          title="Food preferences"
+          variant="secondary"
+          onPress={() => navigation.navigate('FoodPreferences', { editing: true })}
+        />
+      ) : null}
       <PrimaryButton title="Edit profile" onPress={() => navigation.navigate('EditProfile')} />
       <PrimaryButton title="Log out" variant="secondary" onPress={signOut} />
     </Screen>
