@@ -5,6 +5,7 @@ import Screen from '../../components/Screen';
 import FilterChips from '../../components/FilterChips';
 import MessageBanner from '../../components/MessageBanner';
 import DealCard from '../../components/discovery/DealCard';
+import { formatCategoryLabel } from '../../components/discovery/VendorPreviewCard';
 import { formatDistance, getVendorDeals } from '../../services/discoveryApi';
 import { colors, spacing } from '../../theme';
 
@@ -15,7 +16,7 @@ const STORE_SORT_OPTIONS = [
   { value: 'newest', label: 'Newest' },
 ];
 
-export default function VendorDealsScreen({ route }) {
+export default function VendorDealsScreen({ navigation, route }) {
   const { vendorId, userLocation } = route.params || {};
   const [sortBy, setSortBy] = useState('price_asc');
   const [vendor, setVendor] = useState(null);
@@ -82,7 +83,7 @@ export default function VendorDealsScreen({ route }) {
         <View style={styles.headerCard}>
           <Text style={styles.vendorName}>{vendor.name?.trim()}</Text>
           <Text style={styles.vendorMeta}>
-            {vendor.category || 'Store'}
+            {formatCategoryLabel(vendor.category)}
             {distanceLabel ? ` • ${distanceLabel} away` : ''}
           </Text>
           {vendor.latitude !== null && vendor.longitude !== null ? (
@@ -103,7 +104,13 @@ export default function VendorDealsScreen({ route }) {
           <Text style={styles.emptyText}>No active deals at this store right now.</Text>
         </View>
       ) : (
-        deals.map((deal) => <DealCard key={deal.id} deal={deal} />)
+        deals.map((deal) => (
+          <DealCard
+            key={deal.id}
+            deal={deal}
+            onPressDeal={(item) => navigation.navigate('DealDetail', { dealId: item.id })}
+          />
+        ))
       )}
     </Screen>
   );

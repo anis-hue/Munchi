@@ -1,3 +1,4 @@
+from datetime import date
 import math
 import sys
 from pathlib import Path
@@ -8,7 +9,7 @@ BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from database import get_supabase  # noqa: E402
+from core.supabase_admin import get_supabase_admin  # noqa: E402
 
 router = APIRouter()
 
@@ -118,13 +119,20 @@ def _matches_search(deal: dict[str, Any], vendor: dict[str, Any], query_text: st
     return needle in haystack
 
 
+def _public_vendor(vendor: Optional[dict[str, Any]]) -> dict[str, Any]:
+    """Return vendor fields safe for discovery responses without private owner_id."""
+    if not vendor:
+        return {}
+    return {k: v for k, v in vendor.items() if k != "owner_id"}
+
+
 def _format_deal_row(
     row: dict[str, Any],
     lat: Optional[float],
     lng: Optional[float],
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     """Normalize a deal row joined with vendor data and attach computed GPS distance."""
-    vendor = row.get("vendors") or {}
+    vendor = _public_vendor(row.get("vendors"))
     distance_km = _compute_vendor_distance(vendor, lat, lng)
     deal_item = {k: v for k, v in row.items() if k != "vendors"}
     deal_item["vendor"] = vendor or None
@@ -205,8 +213,14 @@ def discover_deals(
 
     has_coordinates = _validate_coordinates(lat, lng, max_distance_km)
 
-    supabase = get_supabase()
-    query = supabase.table("deals").select("*, vendors(*)").eq("status", "active")
+    supabase = get_supabase_admin()
+    today = date.today().isoformat()
+    query = (
+        supabase.table("deals")
+        .select("*, vendors(*)")
+        .eq("status", "active")
+        .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
+    )
     if vendor_id:
         query = query.eq("vendor_id", vendor_id)
     if student_only is not None:
@@ -283,12 +297,14 @@ def discover_vendors(
     has_coordinates = _validate_coordinates(lat, lng, max_distance_km)
     bounds = _validate_bounds(min_lat, max_lat, min_lng, max_lng)
 
-    supabase = get_supabase()
+    supabase = get_supabase_admin()
+    today = date.today().isoformat()
     vendors_resp = supabase.table("vendors").select("*").eq("is_active", True).execute()
     deals_resp = (
         supabase.table("deals")
         .select("vendor_id, current_price, discount_pct")
         .eq("status", "active")
+        .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
         .gt("stock_quantity", 0)
         .execute()
     )
@@ -343,7 +359,7 @@ def discover_vendors(
         if only_with_deals and stats["active_deals_count"] == 0:
             continue
 
-        vendor_item = dict(vendor)
+        vendor_item = _public_vendor(vendor)
         vendor_item["distance_km"] = distance_km
         vendor_item.update(stats)
         results.append(vendor_item)
@@ -388,14 +404,15 @@ def get_vendor_deals(
 
     has_coordinates = _validate_coordinates(lat, lng, None)
 
-    supabase = get_supabase()
+    supabase = get_supabase_admin()
+    today = date.today().isoformat()
     vendor_resp = (
         supabase.table("vendors").select("*").eq("id", vendor_id).eq("is_active", True).execute()
     )
     if not vendor_resp.data:
         raise HTTPException(status_code=404, detail="Active vendor not found")
 
-    vendor = dict(vendor_resp.data[0])
+    vendor = _public_vendor(vendor_resp.data[0])
     vendor["distance_km"] = _compute_vendor_distance(vendor, lat, lng)
 
     deals_query = (
@@ -403,6 +420,7 @@ def get_vendor_deals(
         .select("*")
         .eq("vendor_id", vendor_id)
         .eq("status", "active")
+        .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
     )
     if not include_out_of_stock:
         deals_query = deals_query.gt("stock_quantity", 0)
@@ -424,11 +442,13 @@ def get_vendor_deals(
 @router.get("/categories")
 def list_discovery_categories():
     """Return available deal and vendor categories from active listings."""
-    supabase = get_supabase()
+    supabase = get_supabase_admin()
+    today = date.today().isoformat()
     deals_resp = (
         supabase.table("deals")
         .select("category")
         .eq("status", "active")
+        .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
         .gt("stock_quantity", 0)
         .execute()
     )

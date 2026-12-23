@@ -166,11 +166,16 @@ export default function DiscoverDealsScreen({ navigation }) {
   );
 
   const activeFilterCount = useMemo(() => {
-    let count = 0;
-    if (maxDistanceKm !== null) count += 1;
-    if (sortBy !== 'distance') count += 1;
-    return count;
-  }, [maxDistanceKm, sortBy]);
+    return sortBy !== 'distance' ? 1 : 0;
+  }, [sortBy]);
+
+  const handleOpenDeal = useCallback(
+    (deal) => {
+      if (!deal?.id) return;
+      navigation.navigate('DealDetail', { dealId: deal.id });
+    },
+    [navigation]
+  );
 
   const handleOpenVendor = useCallback(
     (vendor) => {
@@ -309,34 +314,28 @@ export default function DiscoverDealsScreen({ navigation }) {
           </Pressable>
         </View>
 
-        {/* Single quick category bar */}
+        {/* Category & Distance filter rows */}
         <FilterChips
           options={categoryOptions}
           value={selectedCategory}
           onChange={setSelectedCategory}
         />
+        <FilterChips
+          options={DISTANCE_OPTIONS}
+          value={maxDistanceKm}
+          onChange={(val) => {
+            if (val !== null && !userLocation) {
+              setUserLocation(DEFAULT_CAMPUS_LOCATION);
+            }
+            setMaxDistanceKm(val);
+          }}
+        />
 
-        {/* Expandable Distance & Sort panel */}
-        {showFilters ? (
+        {/* Expandable Sort panel */}
+        {showFilters && viewMode === 'list' ? (
           <View style={styles.filterPanel}>
-            <Text style={styles.panelLabel}>Maximum distance</Text>
-            <FilterChips
-              options={DISTANCE_OPTIONS}
-              value={maxDistanceKm}
-              onChange={(val) => {
-                if (val !== null && !userLocation) {
-                  setUserLocation(DEFAULT_CAMPUS_LOCATION);
-                }
-                setMaxDistanceKm(val);
-              }}
-            />
-
-            {viewMode === 'list' ? (
-              <>
-                <Text style={styles.panelLabel}>Sort deals by</Text>
-                <FilterChips options={SORT_OPTIONS} value={sortBy} onChange={setSortBy} />
-              </>
-            ) : null}
+            <Text style={styles.panelLabel}>Sort deals by</Text>
+            <FilterChips options={SORT_OPTIONS} value={sortBy} onChange={setSortBy} />
           </View>
         ) : null}
 
@@ -365,7 +364,12 @@ export default function DiscoverDealsScreen({ navigation }) {
               {maxDistanceKm ? ` within ${maxDistanceKm} km` : ''}
             </Text>
             {deals.map((deal) => (
-              <DealCard key={deal.id} deal={deal} onPressVendor={handleOpenVendor} />
+              <DealCard
+                key={deal.id}
+                deal={deal}
+                onPressDeal={handleOpenDeal}
+                onPressVendor={handleOpenVendor}
+              />
             ))}
           </>
         )}

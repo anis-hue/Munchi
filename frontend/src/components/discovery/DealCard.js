@@ -5,7 +5,7 @@ import { formatCategoryLabel, openGoogleMapsDirections } from './VendorPreviewCa
 import ExpiryBadge from '../ExpiryBadge';
 import { colors, spacing } from '../../theme';
 
-export default function DealCard({ deal, onPressVendor }) {
+export default function DealCard({ deal, onPressDeal, onPressVendor }) {
   const vendor = deal.vendor;
   const distanceLabel =
     deal.distance_km === 0 ? 'Right here' : formatDistance(deal.distance_km);
@@ -31,7 +31,13 @@ export default function DealCard({ deal, onPressVendor }) {
         ) : null}
       </View>
 
-      <Text style={styles.title}>{deal.title}</Text>
+      <Pressable
+        onPress={() => onPressDeal?.(deal)}
+        disabled={!onPressDeal}
+        accessibilityRole={onPressDeal ? 'button' : 'text'}
+      >
+        <Text style={styles.title}>{deal.title}</Text>
+      </Pressable>
 
       {vendor ? (
         <View style={styles.vendorRow}>
