@@ -43,11 +43,25 @@ export default function HomeScreen({ navigation }) {
           onPress={() => navigation.navigate('DealsList')}
         />
       ) : null}
+      {profile?.role === 'student' ? (
+        <PrimaryButton
+          title="My claims"
+          variant="secondary"
+          onPress={() => navigation.navigate('MyClaims')}
+        />
+      ) : null}
       {profile?.role === 'vendor' || profile?.role === 'admin' ? (
         <PrimaryButton
           title="Manage deals"
           variant="secondary"
           onPress={() => navigation.navigate('ManageDeals')}
+        />
+      ) : null}
+      {profile?.role === 'vendor' || profile?.role === 'admin' ? (
+        <PrimaryButton
+          title="Verify claim at counter"
+          variant="secondary"
+          onPress={() => navigation.navigate('VerifyClaim')}
         />
       ) : null}
       {profile?.role === 'admin' ? (

@@ -6,6 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import Screen from '../../components/Screen';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
+import SlideToConfirm from '../../components/SlideToConfirm';
 import StatusBadge from '../../components/StatusBadge';
 import DealImage from '../../components/DealImage';
 import { TagPills } from '../../components/DietTags';
@@ -36,6 +37,24 @@ export default function DealDetailScreen({ navigation, route }) {
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState(null);
+
+  async function handleClaim() {
+    setClaiming(true);
+    setClaimError(null);
+    try {
+      const data = await apiRequest('/redemptions/claims', {
+        method: 'POST',
+        body: { deal_id: dealId },
+      });
+      navigation.navigate('ClaimQR', { claim: data.claim, dealTitle: data.deal_title });
+    } catch (claimFailure) {
+      setClaimError(claimFailure.message);
+    } finally {
+      setClaiming(false);
+    }
+  }
 
   const loadDeal = useCallback(async () => {
     try {
@@ -123,6 +142,22 @@ export default function DealDetailScreen({ navigation, route }) {
             />
           </View>
 
+          {role === 'student' && deal.status === 'active' && deal.stock_quantity > 0 ? (
+            <View style={styles.card}>
+              <MessageBanner type="error" message={claimError} />
+              <Text style={styles.claimTitle}>Claim in store</Text>
+              <Text style={styles.claimText}>
+                Slide to get a QR code and a 4-digit code, valid for 10 minutes. Pay the vendor directly at the
+                counter. You can claim up to 3 of this deal.
+              </Text>
+              <SlideToConfirm
+                label="Slide to claim in store"
+                loading={claiming}
+                onConfirm={handleClaim}
+              />
+            </View>
+          ) : null}
+
           {canEdit ? (
             <PrimaryButton
               title="Edit deal"
@@ -184,6 +219,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  claimTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+  claimText: { fontSize: 14, color: colors.textMuted, lineHeight: 20, marginTop: 4 },
   rowLabel: { fontSize: 14, color: colors.textMuted },
   rowValue: { fontSize: 14, fontWeight: '600', color: colors.text },
 });
