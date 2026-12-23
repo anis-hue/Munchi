@@ -7,6 +7,7 @@ import Screen from '../../components/Screen';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import StatusBadge from '../../components/StatusBadge';
+import ShopHalalSettings from '../../components/ShopHalalSettings';
 import { useAuth } from '../../context/AuthContext';
 import { colors, spacing } from '../../theme';
 
@@ -97,6 +98,8 @@ export default function ProfileScreen({ navigation, route }) {
           />
         </View>
       ) : null}
+
+      {profile.role === 'vendor' ? <ShopHalalSettings /> : null}
 
       {isStudent ? (
         <PrimaryButton

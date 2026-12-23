@@ -1,8 +1,9 @@
 // Browse Deals screen: lists active, unexpired surplus food deals.
-// Verified students and admins see student-only deals automatically;
-// the backend enforces this rule in GET /deals.
+// Student-only deals are shown to every student account. Verified students
+// get the full discount; other students get half (the backend sets the
+// price in GET /deals, so the card shows whatever the server sends).
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Screen from '../../components/Screen';
 import FormInput from '../../components/FormInput';
@@ -10,8 +11,9 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
 import DealImage from '../../components/DealImage';
-import { TagPills, TagPicker, matchesTagFilter } from '../../components/DietTags';
+import { DIET_TAGS, TagPills, TagPicker, matchesTagFilter } from '../../components/DietTags';
 import ExpiryBadge from '../../components/ExpiryBadge';
+import { expiryLabel } from '../../lib/expiry';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
 import { matchedPreferences, sortByPreferences } from '../../lib/preferences';
@@ -22,12 +24,21 @@ function formatMoney(value) {
   return Number.isFinite(num) ? `RM ${num.toFixed(2)}` : 'RM -';
 }
 
+// Dessert is a category, not a dietary tag, so it is a special filter key.
+const DESSERT_KEY = 'dessert';
+const isDessert = (deal) => (deal.category || '').toLowerCase().includes('dessert');
+// Browse filter: halal, veg and spicy, plus dessert (no nuts is left out).
+const BROWSE_TAG_OPTIONS = [
+  ...DIET_TAGS.filter((tag) => tag.key !== 'no_nuts'),
+  { key: DESSERT_KEY, label: 'Dessert', bg: '#FCE7F3', text: '#BE185D' },
+];
+
 function formatCategory(value) {
   if (!value) return 'Other';
   return value.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function DealCard({ deal, matchCount = 0, onPress, width }) {
+function DealCard({ deal, showVerifyNudge = false, onPress, width }) {
   return (
     <Pressable
       onPress={onPress}
@@ -46,12 +57,8 @@ function DealCard({ deal, matchCount = 0, onPress, width }) {
       <View style={styles.cardBody}>
         <Text style={styles.title} numberOfLines={2}>{deal.title}</Text>
         <View style={styles.tagRow}>
-          <TagPills tags={deal.tags} />
-          {matchCount > 0 ? (
-            <View style={styles.matchPill}>
-              <Text style={styles.matchText}>Matches your taste</Text>
-            </View>
-          ) : null}
+          {/* Only halal / not halal on the card. Other tags are shown as rows. */}
+          <TagPills tags={(deal.tags || []).filter((key) => key === 'halal')} notHalal={deal.is_halal === false} />
         </View>
 
       <Text style={styles.vendor}>
@@ -68,14 +75,38 @@ function DealCard({ deal, matchCount = 0, onPress, width }) {
       <View style={styles.metaRow}>
         <Text style={styles.metaText}>{deal.stock_quantity} left</Text>
         {deal.expiry_date ? <ExpiryBadge expiryDate={deal.expiry_date} /> : null}
-        {deal.student_only ? (
-          <View style={styles.studentPill}>
-            <Text style={styles.studentPillText}>Student only</Text>
-          </View>
-        ) : null}
       </View>
+
+      {showVerifyNudge && deal.student_only ? (
+        <Text style={styles.verifyNudge}>
+          Verify your @student.usm.my email to get {Math.round(deal.full_discount_pct ?? deal.discount_pct * 2)}% off this deal
+        </Text>
+      ) : null}
       </View>
     </Pressable>
+  );
+}
+
+// A Netflix-style row: a title and a horizontal scroll of cards.
+const ROW_CARD_WIDTH = 240;
+
+function DealRow({ title, deals, showVerifyNudge, onOpen }) {
+  return (
+    <View style={styles.rowBlock}>
+      <Text style={styles.rowTitle}>{title}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rowContent}>
+        {deals.map((deal) => (
+          <View key={deal.id} style={styles.rowItem}>
+            <DealCard
+              deal={deal}
+              showVerifyNudge={showVerifyNudge}
+              width={ROW_CARD_WIDTH}
+              onPress={() => onOpen(deal)}
+            />
+          </View>
+        ))}
+      </ScrollView>
+    </View>
   );
 }
 
@@ -129,7 +160,9 @@ export default function DealsListScreen({ navigation }) {
     const needle = search.trim().toLowerCase();
     const matching = deals.filter((deal) => {
       if (categoryFilter && deal.category !== categoryFilter) return false;
-      if (!matchesTagFilter(deal, tagFilter)) return false;
+      const dietKeys = tagFilter.filter((key) => key !== DESSERT_KEY);
+      if (!matchesTagFilter(deal, dietKeys)) return false;
+      if (tagFilter.includes(DESSERT_KEY) && !isDessert(deal)) return false;
       if (!needle) return true;
       return (
         (deal.title || '').toLowerCase().includes(needle) ||
@@ -140,6 +173,28 @@ export default function DealsListScreen({ navigation }) {
     // Boost deals that match the student's food preferences; hide nothing.
     return sortByPreferences(matching, profile?.preferences);
   }, [deals, categoryFilter, tagFilter, search, profile?.preferences]);
+
+  // Rows shown while browsing (no search, category or dietary filter).
+  const browsing = !search.trim() && !categoryFilter && tagFilter.length === 0;
+  const rows = useMemo(() => {
+    const candidates = [
+      { key: 'taste', title: 'Matches your taste', pick: (d) => matchedPreferences(d, profile?.preferences).length > 0 },
+      { key: 'halal', title: 'Halal', pick: (d) => d.is_halal === true },
+      { key: 'veg', title: 'Veg', pick: (d) => (d.tags || []).includes('veg') },
+      { key: 'spicy', title: 'Spicy 🌶️', pick: (d) => (d.tags || []).includes('spicy') },
+      { key: 'dessert', title: 'Dessert', pick: isDessert },
+      {
+        key: 'ending',
+        title: 'Ending soon',
+        pick: (d) => ['urgent', 'soon'].includes(expiryLabel(d.expiry_date)?.tone),
+      },
+    ];
+    const result = candidates
+      .map((row) => ({ key: row.key, title: row.title, deals: filteredDeals.filter(row.pick) }))
+      .filter((row) => row.deals.length > 0);
+    result.push({ key: 'all', title: 'All deals', deals: filteredDeals });
+    return result;
+  }, [filteredDeals, profile?.preferences]);
 
   function handleRefresh() {
     setRefreshing(true);
@@ -161,7 +216,7 @@ export default function DealsListScreen({ navigation }) {
         <View style={styles.verifyBox}>
           <MessageBanner
             type="info"
-            message="Verify your @student.usm.my account to unlock student-only surplus deals."
+            message="Verify your @student.usm.my account to get the full student discount on surplus deals. Until then, student-only deals show half the discount."
           />
           <PrimaryButton
             title="Go to student verification"
@@ -185,6 +240,7 @@ export default function DealsListScreen({ navigation }) {
         selected={tagFilter}
         onChange={setTagFilter}
         label="Show deals that are"
+        options={BROWSE_TAG_OPTIONS}
       />
 
       {categoryOptions.length > 1 ? (
@@ -216,17 +272,29 @@ export default function DealsListScreen({ navigation }) {
         </View>
       ) : null}
 
-      <View style={styles.grid}>
-        {filteredDeals.map((deal) => (
-          <DealCard
-            key={deal.id}
-            deal={deal}
-            matchCount={matchedPreferences(deal, profile?.preferences).length}
-            width={cardWidth}
-            onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
+      {browsing ? (
+        rows.map((row) => (
+          <DealRow
+            key={row.key}
+            title={row.title}
+            deals={row.deals}
+            showVerifyNudge={isUnverifiedStudent}
+            onOpen={(deal) => navigation.navigate('DealDetail', { dealId: deal.id })}
           />
-        ))}
-      </View>
+        ))
+      ) : (
+        <View style={styles.grid}>
+          {filteredDeals.map((deal) => (
+            <DealCard
+              key={deal.id}
+              deal={deal}
+              showVerifyNudge={isUnverifiedStudent}
+              width={cardWidth}
+              onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
+            />
+          ))}
+        </View>
+      )}
     </Screen>
   );
 }
@@ -286,20 +354,11 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
   },
   metaText: { fontSize: 13, color: colors.textMuted },
-  studentPill: {
-    backgroundColor: colors.infoBg,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  studentPillText: { fontSize: 12, fontWeight: '600', color: colors.info },
-  matchPill: {
-    backgroundColor: '#FFEDD5',
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  matchText: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
+  verifyNudge: { fontSize: 12, color: colors.info, marginTop: spacing.sm },
+  rowBlock: { marginBottom: spacing.lg },
+  rowTitle: { fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: spacing.sm },
+  rowContent: { paddingRight: spacing.md },
+  rowItem: { marginRight: spacing.md },
   emptyCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,

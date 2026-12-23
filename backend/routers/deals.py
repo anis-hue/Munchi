@@ -33,7 +33,11 @@ if BACKEND_DIR not in sys.path:
 router = APIRouter()
 
 DealStatus = Literal["active", "sold_out", "expired", "paused"]
-DealTag = Literal["halal", "veg", "no_nuts", "spicy"]
+# Tags stored on a deal. Halal is not one of them: it comes from the shop
+# setting or the deal's halal_choice (see effective_tags).
+DealTag = Literal["veg", "no_nuts", "spicy"]
+# What the vendor picks for a deal. "follow_shop" is stored as null.
+HalalChoice = Literal["follow_shop", "halal", "not_halal"]
 MAX_TAGS = 4
 PRICE_TOLERANCE = Decimal("0.01")
 MANAGER_ROLES = ("vendor", "admin")
@@ -62,6 +66,41 @@ def check_prices(original_price: float, discount_pct: float, current_price: floa
         )
 
 
+def is_non_student_viewer(user: CurrentUser) -> bool:
+    """A student account without a verified USM email. Such users can browse
+    and claim student-only deals, but get half of the student discount."""
+    return user.role == "student" and not user.is_verified_student
+
+
+def apply_viewer_pricing(deals: list[dict], user: CurrentUser) -> list[dict]:
+    """
+    Give a non-student half of the student discount on student-only deals
+    (40% off for verified students -> 20% off). Nothing is stored: the price
+    is worked out on every read. Claims use the same rule in
+    backend/sql/009_non_student_deal_access.sql.
+    """
+    if not is_non_student_viewer(user):
+        return deals
+    priced = []
+    for deal in deals:
+        if not deal["student_only"]:
+            priced.append(deal)
+            continue
+        full_pct = float(deal.get("discount_pct") or 0)
+        half_pct = full_pct / 2
+        priced.append(
+            {
+                **deal,
+                "full_discount_pct": full_pct,  # shown in the "verify for X% off" nudge
+                "discount_pct": half_pct,
+                "current_price": float(
+                    expected_current_price(float(deal["original_price"]), half_pct)
+                ),
+            }
+        )
+    return priced
+
+
 # ---------------------------------------------------------------------------
 # Request models
 # ---------------------------------------------------------------------------
@@ -81,6 +120,7 @@ class DealCreate(BaseModel):
     status: DealStatus = "active"
     image_url: str | None = Field(default=None, max_length=500)
     tags: list[DealTag] = Field(default_factory=list, max_length=MAX_TAGS)
+    halal_choice: HalalChoice = "follow_shop"
 
     @field_validator("image_url")
     @classmethod
@@ -114,6 +154,8 @@ class DealUpdate(BaseModel):
     clear_image: bool = False
     # Full list of tags to set (an empty list removes all tags).
     tags: list[DealTag] | None = Field(default=None, max_length=MAX_TAGS)
+    # Halal choice: "follow_shop", "halal" or "not_halal". Omit to leave it unchanged.
+    halal_choice: HalalChoice | None = None
 
     @field_validator("image_url")
     @classmethod
@@ -121,6 +163,12 @@ class DealUpdate(BaseModel):
         if value is not None and not value.lower().startswith(("http://", "https://")):
             raise ValueError("Photo link must start with http:// or https://")
         return value
+
+
+class VendorUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    is_halal: bool
 
 
 # ---------------------------------------------------------------------------
@@ -172,8 +220,9 @@ def ensure_can_manage_vendor(vendor_id: str, user: CurrentUser) -> None:
 
 
 def can_view(deal: dict, user: CurrentUser) -> bool:
-    """Student-only deals: verified students, admins and the owning vendor."""
-    if not deal["student_only"] or user.role == "admin" or user.is_verified_student:
+    """Student-only deals: any student account (verified or not, at different
+    prices), admins and the owning vendor."""
+    if not deal["student_only"] or user.role in ("admin", "student"):
         return True
     return user.role == "vendor" and owns_vendor(deal["vendor_id"], user)
 
@@ -183,8 +232,27 @@ def page_range(page: int, page_size: int) -> tuple[int, int]:
     return start, start + page_size - 1
 
 
+def halal_choice_to_db(choice: str) -> str | None:
+    """"follow_shop" is stored as null, so the shop setting applies."""
+    return None if choice == "follow_shop" else choice
+
+
+def effective_halal(halal_choice: str | None, shop_is_halal: bool) -> bool:
+    """A deal's own choice wins over the shop setting."""
+    return {"halal": True, "not_halal": False}.get(halal_choice, shop_is_halal)
+
+
+def effective_tags(stored_tags: list[str], halal_choice: str | None, shop_is_halal: bool) -> list[str]:
+    """The tags a student sees: stored tags plus halal, worked out now."""
+    tags = [tag for tag in stored_tags if tag != "halal"]
+    return ["halal", *tags] if effective_halal(halal_choice, shop_is_halal) else tags
+
+
 def attach_vendor_names(deals: list[dict]) -> list[dict]:
-    """Attach vendor_name to each deal without exposing vendor owner_id."""
+    """
+    Attach vendor_name and the effective tags (halal from the shop or the
+    deal's own choice) to each deal, without exposing vendor owner_id.
+    """
     if not deals:
         return deals
     vendor_ids = sorted({str(deal["vendor_id"]) for deal in deals if deal.get("vendor_id")})
@@ -193,12 +261,29 @@ def attach_vendor_names(deals: list[dict]) -> list[dict]:
     vendors = (
         get_supabase_admin()
         .table("vendors")
-        .select("id, name")
+        .select("id, name, is_halal")
         .in_("id", vendor_ids)
         .execute()
     )
-    names_by_id = {row["id"]: row["name"] for row in vendors.data}
-    return [{**deal, "vendor_name": names_by_id.get(deal.get("vendor_id"))} for deal in deals]
+    vendor_by_id = {row["id"]: row for row in vendors.data}
+    attached = []
+    for deal in deals:
+        vendor = vendor_by_id.get(str(deal.get("vendor_id")), {})
+        choice = deal.get("halal_choice")
+        shop_is_halal = bool(vendor.get("is_halal"))
+        attached.append(
+            {
+                **deal,
+                "vendor_name": vendor.get("name"),
+                "tags": effective_tags(deal.get("tags") or [], choice, shop_is_halal),
+                # True or False for every deal, so the app can say "Not halal".
+                "is_halal": effective_halal(choice, shop_is_halal),
+                # The form needs the choice in one of the three API values.
+                "halal_choice": choice or "follow_shop",
+                "shop_is_halal": bool(vendor.get("is_halal")),
+            }
+        )
+    return attached
 
 
 # ---------------------------------------------------------------------------
@@ -213,13 +298,34 @@ def list_vendors(
     db = get_supabase_admin()
     query = (
         db.table("vendors")
-        .select("id, name, category, latitude, longitude, is_active")
+        .select("id, name, category, latitude, longitude, is_active, is_halal")
         .eq("is_active", True)
     )
     if mine and user.role != "admin":
         query = query.eq("owner_id", user.id)
     result = query.order("name").execute()
     return {"vendors": result.data}
+
+
+@router.patch("/vendors/{vendor_id}")
+def update_vendor(
+    vendor_id: UUID,
+    payload: VendorUpdate,
+    user: CurrentUser = Depends(require_role(*MANAGER_ROLES)),
+):
+    """Set whether a shop is halal. Its deals follow this unless they override it."""
+    ensure_can_manage_vendor(str(vendor_id), user)
+    result = (
+        get_supabase_admin()
+        .table("vendors")
+        .update({"is_halal": payload.is_halal})
+        .eq("id", str(vendor_id))
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Vendor not found")
+    row = result.data[0]
+    return {"vendor": {"id": row["id"], "name": row["name"], "is_halal": row["is_halal"]}}
 
 
 @router.get("")
@@ -231,9 +337,10 @@ def list_deals(
     user: CurrentUser = Depends(get_current_user),
 ):
     """
-    Public list shows active, unexpired deals. Student-only deals are hidden
-    unless the user is a verified student or an admin. With mine=true a
-    vendor sees all of their own deals, filtered by status if asked.
+    Public list shows active, unexpired deals. Student-only deals are shown to
+    student accounts (non-students at half the discount) and admins; vendors
+    see only the non-student deals. With mine=true a vendor sees all of their
+    own deals, filtered by status if asked.
     """
     db = get_supabase_admin()
     query = db.table("deals").select("*", count="exact")
@@ -250,13 +357,13 @@ def list_deals(
         query = query.eq("status", deal_status or "active")
         today = date.today().isoformat()
         query = query.or_(f"expiry_date.is.null,expiry_date.gte.{today}")
-        if not (user.role == "admin" or user.is_verified_student):
+        if user.role == "vendor":
             query = query.eq("student_only", False)
 
     start, end = page_range(page, page_size)
     result = query.order("created_at", desc=True).range(start, end).execute()
     return {
-        "deals": attach_vendor_names(result.data),
+        "deals": attach_vendor_names(apply_viewer_pricing(result.data, user)),
         "total": result.count or 0,
         "page": page,
         "page_size": page_size,
@@ -269,19 +376,16 @@ def get_deal(deal_id: UUID, user: CurrentUser = Depends(get_current_user)):
     if not can_view(deal, user):
         # 404, not 403: do not reveal that a student-only deal exists.
         raise HTTPException(status_code=404, detail="Deal not found")
-    return {"deal": attach_vendor_names([deal])[0]}
+    return {"deal": attach_vendor_names(apply_viewer_pricing([deal], user))[0]}
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 def create_deal(payload: DealCreate, user: CurrentUser = Depends(require_role(*MANAGER_ROLES))):
     ensure_can_manage_vendor(str(payload.vendor_id), user)
+    row = payload.model_dump(mode="json")
+    row["halal_choice"] = halal_choice_to_db(row["halal_choice"])
     try:
-        result = (
-            get_supabase_admin()
-            .table("deals")
-            .insert(payload.model_dump(mode="json"))
-            .execute()
-        )
+        result = get_supabase_admin().table("deals").insert(row).execute()
     except APIError as error:
         raise HTTPException(status_code=400, detail=error.message or "Could not create deal") from error
     return {"deal": result.data[0]}
@@ -304,6 +408,8 @@ def update_deal(
         raise HTTPException(status_code=422, detail="Choose either a new photo link or remove it, not both")
 
     updates = payload.model_dump(exclude_none=True, exclude={"clear_expiry", "clear_image"})
+    if "halal_choice" in updates:
+        updates["halal_choice"] = halal_choice_to_db(updates["halal_choice"])
     if payload.clear_expiry:
         updates["expiry_date"] = None
     if payload.clear_image:

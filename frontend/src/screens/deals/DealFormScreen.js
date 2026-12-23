@@ -7,7 +7,7 @@ import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
-import { TagPicker } from '../../components/DietTags';
+import { DIET_TAGS, TagPicker } from '../../components/DietTags';
 import { apiRequest } from '../../lib/api';
 import { colors, spacing } from '../../theme';
 
@@ -21,12 +21,22 @@ const CATEGORY_PRESETS = [
   'Surplus Meal',
   'Bakery',
   'Near-Expiry Grocery',
+  'Dessert',
 ];
 
 const AUDIENCE_OPTIONS = [
   { value: true, label: 'Verified students only' },
   { value: false, label: 'Everyone' },
 ];
+
+// Halal is set per shop; each deal can follow the shop or override it.
+// The tag picker below leaves halal out, because this control replaces it.
+const HALAL_OPTIONS = [
+  { value: 'follow_shop', label: 'Follow shop' },
+  { value: 'halal', label: 'Halal' },
+  { value: 'not_halal', label: 'Not halal' },
+];
+const NON_HALAL_TAG_OPTIONS = DIET_TAGS.filter((tag) => tag.key !== 'halal');
 
 const CREATE_STATUS_OPTIONS = [
   { value: 'active', label: 'Active' },
@@ -76,7 +86,8 @@ export default function DealFormScreen({ navigation, route }) {
   );
   const [status, setStatus] = useState(editingDeal?.status || 'active');
   const [imageUrl, setImageUrl] = useState(editingDeal?.image_url || '');
-  const [tags, setTags] = useState(editingDeal?.tags || []);
+  const [tags, setTags] = useState((editingDeal?.tags || []).filter((key) => key !== 'halal'));
+  const [halalChoice, setHalalChoice] = useState(editingDeal?.halal_choice || 'follow_shop');
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState(null);
   const [saving, setSaving] = useState(false);
@@ -175,7 +186,12 @@ export default function DealFormScreen({ navigation, route }) {
           if (newPhoto) body.image_url = newPhoto;
           else body.clear_image = true;
         }
-        if (sortedKey(tags) !== sortedKey(editingDeal.tags)) body.tags = tags;
+        if (sortedKey(tags) !== sortedKey((editingDeal.tags || []).filter((key) => key !== 'halal'))) {
+          body.tags = tags;
+        }
+        if (halalChoice !== (editingDeal.halal_choice || 'follow_shop')) {
+          body.halal_choice = halalChoice;
+        }
         await apiRequest(`/deals/${editingDeal.id}`, { method: 'PATCH', body });
         navigation.popTo('ManageDeals', { message: `Updated "${editingDeal.title}".` });
       } else {
@@ -194,6 +210,7 @@ export default function DealFormScreen({ navigation, route }) {
             status,
             image_url: imageUrl.trim() || null,
             tags,
+            halal_choice: halalChoice,
           },
         });
         navigation.popTo('ManageDeals', { message: `Created "${title.trim()}".` });
@@ -317,7 +334,18 @@ export default function DealFormScreen({ navigation, route }) {
             autoCapitalize="none"
           />
 
-      <TagPicker selected={tags} onChange={setTags} label="Dietary & halal tags (optional)" />
+      <Text style={styles.label}>Halal</Text>
+      <FilterChips options={HALAL_OPTIONS} value={halalChoice} onChange={setHalalChoice} />
+      <Text style={styles.hint}>
+        {'"Follow shop" uses the shop\'s halal setting, changed on your Profile. Choose Halal or Not halal only if this product differs from the shop.'}
+      </Text>
+
+      <TagPicker
+        selected={tags}
+        onChange={setTags}
+        label="Dietary tags (optional)"
+        options={NON_HALAL_TAG_OPTIONS}
+      />
 
       {!isEdit ? (
         <>
@@ -348,6 +376,7 @@ export default function DealFormScreen({ navigation, route }) {
 
 const styles = StyleSheet.create({
   label: { fontSize: 14, fontWeight: '600', color: colors.text, marginBottom: spacing.xs },
+  hint: { fontSize: 13, color: colors.textMuted, lineHeight: 18, marginTop: spacing.xs, marginBottom: spacing.md },
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.md },
   chip: {
     borderRadius: 999,

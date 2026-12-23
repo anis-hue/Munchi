@@ -33,6 +33,7 @@ export default function DealDetailScreen({ navigation, route }) {
   const { dealId } = route.params;
   const { profile } = useAuth();
   const role = profile?.role;
+  const isUnverifiedStudent = role === 'student' && profile?.verification_status !== 'approved';
   const [deal, setDeal] = useState(null);
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -109,13 +110,15 @@ export default function DealDetailScreen({ navigation, route }) {
               <StatusBadge type="dealStatus" value={deal.status} />
               {deal.student_only ? (
                 <View style={styles.studentPill}>
-                  <Text style={styles.studentPillText}>Verified students only</Text>
+                  <Text style={styles.studentPillText}>
+                    {isUnverifiedStudent ? 'Student deal' : 'Verified students only'}
+                  </Text>
                 </View>
               ) : null}
             </View>
 
             <Text style={styles.title}>{deal.title}</Text>
-            <TagPills tags={deal.tags} />
+            <TagPills tags={deal.tags} notHalal={deal.is_halal === false} />
             <Text style={styles.vendor}>{deal.vendor_name || 'Campus Vendor'}</Text>
 
             <View style={styles.priceBox}>
@@ -140,6 +143,12 @@ export default function DealDetailScreen({ navigation, route }) {
               label="Audience"
               value={deal.student_only ? 'Verified USM students' : 'Everyone'}
             />
+            {deal.student_only && isUnverifiedStudent ? (
+              <Text style={styles.verifyNudge}>
+                You are getting half the student discount. Verify your @student.usm.my email for the full{' '}
+                {Math.round(deal.full_discount_pct ?? deal.discount_pct * 2)}% off.
+              </Text>
+            ) : null}
           </View>
 
           {role === 'student' && deal.status === 'active' && deal.stock_quantity > 0 ? (
@@ -196,6 +205,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
   },
   studentPillText: { fontSize: 13, fontWeight: '700', color: colors.info },
+  verifyNudge: { fontSize: 13, color: colors.info, marginTop: spacing.sm },
   title: { fontSize: 22, fontWeight: '800', color: colors.text },
   vendor: { fontSize: 15, color: colors.textMuted, marginTop: 4 },
   priceBox: {
