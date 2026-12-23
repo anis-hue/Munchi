@@ -14,6 +14,7 @@ import { TagPills, TagPicker, matchesTagFilter } from '../../components/DietTags
 import ExpiryBadge from '../../components/ExpiryBadge';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
+import { matchedPreferences, sortByPreferences } from '../../lib/preferences';
 import { colors, spacing } from '../../theme';
 
 function formatMoney(value) {
@@ -26,7 +27,7 @@ function formatCategory(value) {
   return value.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function DealCard({ deal, onPress, width }) {
+function DealCard({ deal, matchCount = 0, onPress, width }) {
   return (
     <Pressable
       onPress={onPress}
@@ -46,6 +47,11 @@ function DealCard({ deal, onPress, width }) {
         <Text style={styles.title} numberOfLines={2}>{deal.title}</Text>
         <View style={styles.tagRow}>
           <TagPills tags={deal.tags} />
+          {matchCount > 0 ? (
+            <View style={styles.matchPill}>
+              <Text style={styles.matchText}>Matches your taste</Text>
+            </View>
+          ) : null}
         </View>
 
       <Text style={styles.vendor}>
@@ -121,7 +127,7 @@ export default function DealsListScreen({ navigation }) {
 
   const filteredDeals = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return deals.filter((deal) => {
+    const matching = deals.filter((deal) => {
       if (categoryFilter && deal.category !== categoryFilter) return false;
       if (!matchesTagFilter(deal, tagFilter)) return false;
       if (!needle) return true;
@@ -131,7 +137,9 @@ export default function DealsListScreen({ navigation }) {
         (deal.vendor_name || '').toLowerCase().includes(needle)
       );
     });
-  }, [deals, categoryFilter, tagFilter, search]);
+    // Boost deals that match the student's food preferences; hide nothing.
+    return sortByPreferences(matching, profile?.preferences);
+  }, [deals, categoryFilter, tagFilter, search, profile?.preferences]);
 
   function handleRefresh() {
     setRefreshing(true);
@@ -213,6 +221,7 @@ export default function DealsListScreen({ navigation }) {
           <DealCard
             key={deal.id}
             deal={deal}
+            matchCount={matchedPreferences(deal, profile?.preferences).length}
             width={cardWidth}
             onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
           />
@@ -284,6 +293,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   studentPillText: { fontSize: 12, fontWeight: '600', color: colors.info },
+  matchPill: {
+    backgroundColor: '#FFEDD5',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  matchText: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
   emptyCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
