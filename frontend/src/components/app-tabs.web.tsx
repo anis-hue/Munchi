@@ -1,4 +1,3 @@
-
 import {
   Tabs,
   TabList,
@@ -22,7 +21,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 export default function AppTabs() {
   return (
     <Tabs>
-      <TabSlot style={{ height: "100%" }} />
+      <TabSlot style={{ flex: 1, minHeight: 0, overflow: "auto" }} />
 
       <TabList asChild>
         <CustomTabList>
@@ -62,25 +61,28 @@ function TabButton({
   const colors = Colors[scheme === "dark" ? "dark" : "light"];
 
   const webIcon =
-    icon === "house" ? "house" :
-    icon === "safari" ? "compass" :
-    icon === "sparkles" ? "sparkles" :
-    "person.crop.circle";
+    icon === "house"
+      ? "house"
+      : icon === "safari"
+        ? "compass"
+        : icon === "sparkles"
+          ? "sparkles"
+          : "person.crop.circle";
 
   return (
     <Pressable
       {...props}
-      style={({ pressed }) => [
-        styles.tabButton,
-        pressed && styles.pressed,
-      ]}
+      style={({ pressed }) => [styles.tabButton, pressed && styles.pressed]}
     >
       <MaterialCommunityIcons
         name={
-          icon === "house" ? "home-outline" :
-          icon === "safari" ? "compass-outline" :
-          icon === "sparkles" ? "creation" :
-          "account-circle-outline"
+          icon === "house"
+            ? "home-outline"
+            : icon === "safari"
+              ? "compass-outline"
+              : icon === "sparkles"
+                ? "creation"
+                : "account-circle-outline"
         }
         size={22}
         color={isFocused ? "#B9362B" : colors.textSecondary}
@@ -101,20 +103,12 @@ function TabButton({
 }
 
 function CustomTabList(props: TabListProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === "dark" ? "dark" : "light"];
-
   return (
     <View
       {...props}
-      style={[
-        styles.tabListContainer,
-        { backgroundColor: colors.background },
-      ]}
+      style={[styles.tabListContainer, { backgroundColor: "#FCFAF6" }]}
     >
-      <View style={styles.innerContainer}>
-        {props.children}
-      </View>
+      <View style={styles.innerContainer}>{props.children}</View>
     </View>
   );
 }
@@ -126,6 +120,7 @@ const styles = StyleSheet.create({
     width: "100%",
     padding: Spacing.three,
     alignItems: "center",
+    backgroundColor: "#FFFFFF",
   },
   innerContainer: {
     flexDirection: "row",

@@ -1,23 +1,39 @@
 // A standard page wrapper: safe-area padding, scrolling, and keeps the
 // keyboard from covering text fields. Reuse it for every form screen.
 // Pass `onRefresh` + `refreshing` to enable pull-down-to-refresh.
-import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, spacing } from '../theme';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  RefreshControl,
+  ScrollView,
+  StyleSheet,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { colors, spacing } from "../theme";
 
-export default function Screen({ children, edges = ['bottom'], onRefresh, refreshing = false }) {
+export default function Screen({
+  children,
+  edges = ["bottom"],
+  onRefresh,
+  refreshing = false,
+}) {
   return (
     <SafeAreaView style={styles.safeArea} edges={edges}>
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
       >
         <ScrollView
+          style={{ flex: 1, minHeight: 0 }}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             onRefresh ? (
-              <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />
+              <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.primary}
+              />
             ) : undefined
           }
         >
@@ -29,13 +45,14 @@ export default function Screen({ children, edges = ['bottom'], onRefresh, refres
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.background },
-  flex: { flex: 1 },
+  safeArea: { flex: 1, minHeight: 0, backgroundColor: colors.background },
+  flex: { flex: 1, minHeight: 0 },
   content: {
     flexGrow: 1,
     padding: spacing.lg,
-    width: '100%',
+    paddingBottom: 120,
+    width: "100%",
     maxWidth: 480, // keeps forms readable on tablets and web
-    alignSelf: 'center',
+    alignSelf: "center",
   },
 });

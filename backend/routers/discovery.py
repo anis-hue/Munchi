@@ -2,13 +2,15 @@ import math
 import sys
 from pathlib import Path
 from typing import Any, Optional
-from fastapi import APIRouter, HTTPException, Query  # type: ignore[import-not-found]
+from fastapi import APIRouter, Depends, HTTPException, Query  # type: ignore[import-not-found]
 
 BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 from database import get_supabase  # noqa: E402
+from core.supabase_admin import get_supabase_admin
+from dependencies.auth import CurrentUser, get_current_user
 
 router = APIRouter()
 
@@ -195,6 +197,7 @@ def discover_deals(
         default="distance",
         description="Sort order: distance, price_asc, price_desc, discount_desc, expiry_asc, newest",
     ),
+    user: CurrentUser = Depends(get_current_user),
 ):
     """Discover nearby active food deals with GPS distance calculation, search, and filters."""
     if sort_by not in VALID_SORT_OPTIONS:
@@ -205,8 +208,11 @@ def discover_deals(
 
     has_coordinates = _validate_coordinates(lat, lng, max_distance_km)
 
-    supabase = get_supabase()
+    supabase = get_supabase_admin()
     query = supabase.table("deals").select("*, vendors(*)").eq("status", "active")
+    
+    if not (user.role == "admin" or user.is_verified_student):
+        query = query.eq("student_only", False)
     if vendor_id:
         query = query.eq("vendor_id", vendor_id)
     if student_only is not None:

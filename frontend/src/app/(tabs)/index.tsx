@@ -6,7 +6,17 @@ import {
   Pressable,
   TextInput,
 } from "react-native";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import {
+  discoverDeals,
+  discoverVendors,
+  formatPrice,
+  formatDistance,
+} from "../../services/discoveryApi";
+import {
+  DEFAULT_CAMPUS_LOCATION,
+  detectUserLocation,
+} from "../../services/locationService";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Svg, { Rect, Path } from "react-native-svg";
@@ -25,83 +35,135 @@ import {
   DMSans_600SemiBold,
   DMSans_700Bold,
 } from "@expo-google-fonts/dm-sans";
-
+const MunchiLogo = () => (
+  <Svg width={42} height={42} viewBox="0 0 64 64">
+    <Rect width="64" height="64" rx="18" fill="#B9362B" />
+    <Path
+      d="M14 32v-3a9 9 0 0 1 18 0v6m0-6a9 9 0 0 1 18 0v3c0 8-8 14-18 14s-18-6-18-14Z"
+      fill="none"
+      stroke="#FFF6E8"
+      strokeWidth="6.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </Svg>
+);
 export default function HomeScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("All");
+  type FoodDeal = {
+    id: string;
+    title: string;
+    category: string;
+    current_price: number;
+    original_price: number;
+    stock_quantity: number;
+    discount_pct: number;
+    emoji?: string;
+  };
+  const [foodDeals, setFoodDeals] = useState<FoodDeal[]>([]);
+  const [dealsLoading, setDealsLoading] = useState(true);
+  const [dealsError, setDealsError] = useState("");
+  type Vendor = {
+    id: string;
+    name: string;
+    category?: string;
+    distance_km: number | null;
+    active_deals_count: number;
+  };
+
+  const [nearbyStores, setNearbyStores] = useState<Vendor[]>([]);
+  const [storesLoading, setStoresLoading] = useState(true);
+  const [storesError, setStoresError] = useState("");
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadDeals() {
+      try {
+        setDealsLoading(true);
+        setDealsError("");
+
+        const response = await discoverDeals();
+
+        if (isMounted) {
+          setFoodDeals(response.deals || []);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setDealsError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load food deals.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setDealsLoading(false);
+        }
+      }
+    }
+
+    loadDeals();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+  useEffect(() => {
+    let isMounted = true;
+
+    async function loadStores() {
+      try {
+        setStoresLoading(true);
+        setStoresError("");
+
+        const { coords } = await detectUserLocation();
+
+        const userLocation = coords || DEFAULT_CAMPUS_LOCATION;
+
+        const response = await discoverVendors({
+          lat: userLocation.lat,
+          lng: userLocation.lng,
+          only_with_deals: true,
+        });
+
+        if (isMounted) {
+          setNearbyStores(response.vendors || []);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setStoresError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load nearby stores.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setStoresLoading(false);
+        }
+      }
+    }
+
+    loadStores();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
   const categories = ["All", "Meals", "Snacks", "Drinks", "Groceries"];
-  const foodDeals = [
-    {
-      id: "1",
-      name: "Harvest Grain Bowl",
-      category: "Meals",
-      price: "RM4.50",
-      originalPrice: "RM9.00",
-      stock: 3,
-      emoji: "🥗",
-    },
-    {
-      id: "2",
-      name: "Caprese Croissant",
-      category: "Snacks",
-      price: "RM3.25",
-      originalPrice: "RM6.50",
-      stock: 2,
-      emoji: "🥐",
-    },
-    {
-      id: "3",
-      name: "Iced Matcha Latte",
-      category: "Drinks",
-      price: "RM2.75",
-      originalPrice: "RM5.50",
-      stock: 5,
-      emoji: "🍵",
-    },
-    {
-      id: "4",
-      name: "Mixed Produce Bag",
-      category: "Groceries",
-      price: "RM3.50",
-      originalPrice: "RM7.00",
-      stock: 4,
-      emoji: "🥑",
-    },
-  ];
   const filteredDeals = foodDeals.filter((deal) => {
     const matchesCategory =
-      selectedCategory === "All" || deal.category === selectedCategory;
+      selectedCategory === "All" ||
+      deal.category?.toLowerCase() === selectedCategory.toLowerCase();
 
-    const matchesSearch = deal.name
+    const matchesSearch = (deal.title || "")
       .toLowerCase()
       .includes(searchQuery.toLowerCase());
 
     return matchesCategory && matchesSearch;
   });
-  const nearbyStores = [
-    {
-      id: "1",
-      name: "The Green Bean Café",
-      distance: "0.3 km",
-      available: 3,
-      emoji: "☕",
-    },
-    {
-      id: "2",
-      name: "Campus Corner",
-      distance: "0.5 km",
-      available: 5,
-      emoji: "🏪",
-    },
-    {
-      id: "3",
-      name: "Crumb & Co.",
-      distance: "0.7 km",
-      available: 2,
-      emoji: "🥐",
-    },
-  ];
   const [outfitLoaded] = useOutfitFonts({
     Outfit_400Regular,
     Outfit_500Medium,
@@ -119,19 +181,6 @@ export default function HomeScreen() {
   if (!outfitLoaded || !dmSansLoaded) {
     return null;
   }
-  const MunchiLogo = () => (
-    <Svg width={42} height={42} viewBox="0 0 64 64">
-      <Rect width="64" height="64" rx="18" fill="#B9362B" />
-      <Path
-        d="M14 32v-3a9 9 0 0 1 18 0v6m0-6a9 9 0 0 1 18 0v3c0 8-8 14-18 14s-18-6-18-14Z"
-        fill="none"
-        stroke="#FFF6E8"
-        strokeWidth="6.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
-  );
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView
@@ -219,17 +268,21 @@ export default function HomeScreen() {
                   <Text style={styles.dealEmoji}>{deal.emoji}</Text>
 
                   <View style={styles.stockBadge}>
-                    <Text style={styles.stockText}>{deal.stock} left</Text>
+                    <Text style={styles.stockText}>
+                      {deal.stock_quantity} left
+                    </Text>
                   </View>
                 </View>
 
                 <View style={styles.dealInfo}>
-                  <Text style={styles.dealName}>{deal.name}</Text>
+                  <Text style={styles.dealName}>{deal.title}</Text>
 
                   <View style={styles.priceRow}>
-                    <Text style={styles.dealPrice}>{deal.price}</Text>
+                    <Text style={styles.dealPrice}>
+                      {formatPrice(deal.current_price)}
+                    </Text>
                     <Text style={styles.originalPrice}>
-                      {deal.originalPrice}
+                      {formatPrice(deal.original_price)}
                     </Text>
                   </View>
                 </View>
@@ -237,7 +290,15 @@ export default function HomeScreen() {
             ))}
           </ScrollView>
 
-          {filteredDeals.length === 0 && (
+          {dealsLoading && (
+            <Text style={styles.noDealsText}>Loading food deals...</Text>
+          )}
+
+          {!dealsLoading && dealsError !== "" && (
+            <Text style={styles.noDealsText}>{dealsError}</Text>
+          )}
+
+          {!dealsLoading && !dealsError && filteredDeals.length === 0 && (
             <Text style={styles.noDealsText}>No food deals found.</Text>
           )}
         </View>
@@ -256,23 +317,45 @@ export default function HomeScreen() {
           </Text>
 
           <View style={styles.storeList}>
-            {nearbyStores.map((store) => (
-              <Pressable key={store.id} style={styles.storeCard}>
-                <View style={styles.storeIcon}>
-                  <Text style={styles.storeEmoji}>{store.emoji}</Text>
-                </View>
+            {storesLoading && (
+              <Text style={styles.noDealsText}>Loading nearby stores...</Text>
+            )}
 
-                <View style={styles.storeInfo}>
-                  <Text style={styles.storeName}>{store.name}</Text>
-                  <Text style={styles.storeDistance}>📍 {store.distance}</Text>
-                </View>
+            {!storesLoading && storesError !== "" && (
+              <Text style={styles.noDealsText}>{storesError}</Text>
+            )}
 
-                <View style={styles.storeAvailability}>
-                  <Text style={styles.storeCount}>{store.available}</Text>
-                  <Text style={styles.storeAvailableLabel}>deals</Text>
-                </View>
-              </Pressable>
-            ))}
+            {!storesLoading && !storesError && nearbyStores.length === 0 && (
+              <Text style={styles.noDealsText}>
+                No nearby stores with active deals.
+              </Text>
+            )}
+
+            {!storesLoading &&
+              !storesError &&
+              nearbyStores.map((store) => (
+                <Pressable key={store.id} style={styles.storeCard}>
+                  <View style={styles.storeIcon}>
+                    <Text style={styles.storeEmoji}>🏪</Text>
+                  </View>
+
+                  <View style={styles.storeInfo}>
+                    <Text style={styles.storeName}>{store.name}</Text>
+                    <Text style={styles.storeDistance}>
+                      {store.distance_km !== null
+                        ? `📍 ${formatDistance(store.distance_km)}`
+                        : "📍 Distance unavailable"}
+                    </Text>
+                  </View>
+
+                  <View style={styles.storeAvailability}>
+                    <Text style={styles.storeCount}>
+                      {store.active_deals_count}
+                    </Text>
+                    <Text style={styles.storeAvailableLabel}>deals</Text>
+                  </View>
+                </Pressable>
+              ))}
           </View>
         </View>
 
