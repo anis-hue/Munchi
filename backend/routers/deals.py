@@ -26,11 +26,11 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from core.supabase_admin import get_supabase_admin
 from dependencies.auth import CurrentUser, get_current_user, require_role
 
+router = APIRouter()
+
 BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
-
-router = APIRouter()
 
 DealStatus = Literal["active", "sold_out", "expired", "paused"]
 # Tags stored on a deal. Halal is not one of them: it comes from the shop
@@ -41,8 +41,6 @@ HalalChoice = Literal["follow_shop", "halal", "not_halal"]
 MAX_TAGS = 4
 PRICE_TOLERANCE = Decimal("0.01")
 MANAGER_ROLES = ("vendor", "admin")
-
-
 # ---------------------------------------------------------------------------
 # Price rules
 # ---------------------------------------------------------------------------
@@ -118,6 +116,7 @@ class DealCreate(BaseModel):
     expiry_date: date | None = None
     student_only: bool = True
     status: DealStatus = "active"
+
     image_url: str | None = Field(default=None, max_length=500)
     tags: list[DealTag] = Field(default_factory=list, max_length=MAX_TAGS)
     halal_choice: HalalChoice = "follow_shop"
@@ -130,6 +129,7 @@ class DealCreate(BaseModel):
         if not value.lower().startswith(("http://", "https://")):
             raise ValueError("Photo link must start with http:// or https://")
         return value
+
 
     @model_validator(mode="after")
     def check_rules(self):
@@ -147,12 +147,9 @@ class DealUpdate(BaseModel):
     stock_quantity: int | None = Field(default=None, ge=0, le=100000)
     status: DealStatus | None = None
     expiry_date: date | None = None
-    # Set true to remove the expiry date (an empty expiry_date is not allowed).
     clear_expiry: bool = False
     image_url: str | None = Field(default=None, max_length=500)
-    # Set true to remove the photo (an empty image_url is not allowed).
     clear_image: bool = False
-    # Full list of tags to set (an empty list removes all tags).
     tags: list[DealTag] | None = Field(default=None, max_length=MAX_TAGS)
     # Halal choice: "follow_shop", "halal" or "not_halal". Omit to leave it unchanged.
     halal_choice: HalalChoice | None = None

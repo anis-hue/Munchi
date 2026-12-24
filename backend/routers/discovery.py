@@ -9,8 +9,8 @@ BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from core.supabase_admin import get_supabase_admin  # noqa: E402
-from dependencies.auth import CurrentUser, get_current_user  # noqa: E402
+from core.supabase_admin import get_supabase_admin
+from dependencies.auth import CurrentUser, get_current_user
 
 router = APIRouter()
 
