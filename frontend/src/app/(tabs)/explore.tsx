@@ -9,8 +9,6 @@ import {
 } from "react-native";
 import { useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Markdown from "react-native-markdown-display";
-import { useRouter } from "expo-router";
 import Svg, { Rect, Path } from "react-native-svg";
 
 const MunchiLogo = () => (
@@ -51,18 +49,25 @@ type Recipe = {
     name: string;
     quantity: string;
   }[];
+  missing_ingredients: {
+    name: string;
+    substitute: string;
+    optional: boolean;
+  }[];
   instructions: string[];
+  adaptation_note?: string;
 };
 
 export default function RecipeScreen() {
-  const router = useRouter();
   const [ingredients, setIngredients] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedEquipment, setSelectedEquipment] = useState<string[]>([]);
   const [showRecipe, setShowRecipe] = useState(false);
   const [showInstructions, setShowInstructions] = useState(false);
   const [recipe, setRecipe] = useState<Recipe | null>(null);
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [isAdapting, setIsAdapting] = useState(false);
   const [showValidationModal, setShowValidationModal] = useState(false);
   const [validationMessage, setValidationMessage] = useState("");
   const showValidation = (message: string) => {
@@ -113,8 +118,14 @@ export default function RecipeScreen() {
         throw new Error(data.error || "Failed to generate recipe.");
       }
 
-      setRecipe(data.recipe);
+      if (!Array.isArray(data.recipes) || data.recipes.length === 0) {
+        throw new Error("No recipes were generated. Please try again.");
+      }
+
+      setRecipes(data.recipes);
+      setRecipe(null);
       setShowRecipe(true);
+      setShowInstructions(false);
     } catch (error) {
       console.error("Recipe generation error:", error);
       showValidation(
@@ -124,6 +135,58 @@ export default function RecipeScreen() {
       );
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleAdaptRecipe = async () => {
+    if (!recipe) return;
+
+    setIsAdapting(true);
+
+    try {
+      const availableIngredients = ingredients
+        .split(",")
+        .map((item) => item.trim())
+        .filter((item) => item.length > 0);
+
+      const response = await fetch("http://127.0.0.1:8000/adapt-recipe", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          recipe: recipe,
+          available_ingredients: availableIngredients,
+          missing_ingredients: recipe.missing_ingredients.map(
+            (item) => item.name,
+          ),
+          equipment: selectedEquipment,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || data.error) {
+        throw new Error(data.error || "Failed to adapt recipe.");
+      }
+
+      if (!data.recipe) {
+        throw new Error("No adapted recipe was returned.");
+      }
+
+      setRecipe({
+        ...data.recipe,
+        missing_ingredients: [],
+      });
+    } catch (error) {
+      console.error("Recipe adaptation error:", error);
+      showValidation(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while adapting your recipe.",
+      );
+    } finally {
+      setIsAdapting(false);
     }
   };
 
@@ -175,7 +238,7 @@ export default function RecipeScreen() {
                 </View>
               ))}
             </View>
-            <Text style={styles.title}>Let's Start Cooking! 🍳</Text>
+            <Text style={styles.title}>Let&apos;s Start Cooking! 🍳</Text>
             <Text style={styles.subtitle}>
               Follow these simple steps to prepare your meal.
             </Text>
@@ -239,6 +302,234 @@ export default function RecipeScreen() {
     );
   }
 
+  if (showRecipe && !recipe) {
+    return (
+      <SafeAreaView style={styles.container}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 120 }}
+        >
+          <View style={styles.topBar}>
+            <View style={styles.brandRow}>
+              <MunchiLogo />
+              <Text style={styles.logo}>munchi</Text>
+            </View>
+            <Text style={styles.eyebrow}>MUNCHI AI KITCHEN</Text>
+          </View>
+
+          <View style={{ paddingHorizontal: 24, marginBottom: 24 }}>
+            <Pressable
+              onPress={() => {
+                setShowRecipe(false);
+                setRecipe(null);
+              }}
+              style={{
+                backgroundColor: "#B9362B",
+                paddingVertical: 11,
+                paddingHorizontal: 18,
+                borderRadius: 12,
+                alignSelf: "flex-start",
+                marginBottom: 10,
+              }}
+            >
+              <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>
+                ← Back
+              </Text>
+            </Pressable>
+
+            <Text
+              style={{
+                fontSize: 30,
+                fontWeight: "800",
+                color: "#302820",
+              }}
+            >
+              What&apos;s Cooking Today?
+            </Text>
+
+            <Text
+              style={{
+                fontSize: 14,
+                color: "#766D62",
+                lineHeight: 21,
+                marginTop: 8,
+              }}
+            >
+              We&apos;ve prepared 3 recipe ideas using your ingredients. Pick
+              your favourite!
+            </Text>
+
+            <View
+              style={{
+                backgroundColor: "#F7D9C8",
+                padding: 14,
+                borderRadius: 16,
+                marginTop: 20,
+              }}
+            >
+              <Text
+                style={{ color: "#8D382C", fontWeight: "700", fontSize: 12 }}
+              >
+                ✨ FRESH FROM YOUR KITCHEN
+              </Text>
+              <Text style={{ color: "#49382F", fontSize: 13, marginTop: 5 }}>
+                Your AI-generated recipes are ready to explore.
+              </Text>
+            </View>
+          </View>
+
+          {recipes.map((item, index) => (
+            <Pressable
+              key={`${item.recipe_name}-${index}`}
+              onPress={() => setRecipe(item)}
+              style={{
+                backgroundColor: "#FFFDF8",
+                marginHorizontal: 20,
+                marginBottom: 18,
+                padding: 20,
+                borderRadius: 22,
+                borderWidth: 1,
+                borderColor: "#F1DFD2",
+                elevation: 2,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: 14,
+                }}
+              >
+                <Text
+                  style={{
+                    color: "#B9362B",
+                    fontWeight: "800",
+                    fontSize: 12,
+                    letterSpacing: 1,
+                  }}
+                >
+                  RECIPE 0{index + 1}
+                </Text>
+
+                <Text
+                  style={{ color: "#4D6242", fontSize: 12, fontWeight: "600" }}
+                >
+                  ✨ AI PICK
+                </Text>
+              </View>
+
+              <Text
+                style={{
+                  color: "#302820",
+                  fontSize: 21,
+                  fontWeight: "800",
+                  marginBottom: 8,
+                }}
+              >
+                {item.recipe_name}
+              </Text>
+
+              <Text
+                style={{
+                  color: "#766D62",
+                  fontSize: 13,
+                  lineHeight: 20,
+                  marginBottom: 18,
+                }}
+              >
+                {item.description}
+              </Text>
+
+              <View style={{ flexDirection: "row", gap: 10 }}>
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#FCE9DC",
+                    padding: 13,
+                    borderRadius: 14,
+                  }}
+                >
+                  <Text style={{ fontSize: 18 }}>⏱</Text>
+                  <Text
+                    style={{
+                      color: "#302820",
+                      fontSize: 15,
+                      fontWeight: "700",
+                      marginTop: 5,
+                    }}
+                  >
+                    {item.cooking_time}
+                  </Text>
+                  <Text style={{ color: "#766D62", fontSize: 11 }}>
+                    Cooking time
+                  </Text>
+                </View>
+
+                <View
+                  style={{
+                    flex: 1,
+                    backgroundColor: "#EAF0E5",
+                    padding: 13,
+                    borderRadius: 14,
+                  }}
+                >
+                  <Text style={{ fontSize: 18 }}>🍽️</Text>
+                  <Text
+                    style={{
+                      color: "#302820",
+                      fontSize: 15,
+                      fontWeight: "700",
+                      marginTop: 5,
+                    }}
+                  >
+                    {item.servings}
+                  </Text>
+                  <Text style={{ color: "#766D62", fontSize: 11 }}>
+                    Serving(s)
+                  </Text>
+                </View>
+              </View>
+
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginTop: 18,
+                  paddingTop: 14,
+                  borderTopWidth: 1,
+                  borderTopColor: "#F1DFD2",
+                }}
+              >
+                <Text
+                  style={{
+                    color:
+                      item.missing_ingredients?.length > 0
+                        ? "#B9362B"
+                        : "#4D6242",
+                    fontSize: 12,
+                    fontWeight: "600",
+                  }}
+                >
+                  {item.missing_ingredients?.length > 0
+                    ? `🛒 ${item.missing_ingredients.length} optional extras`
+                    : "✓ All ingredients available"}
+                </Text>
+
+                <Text
+                  style={{ color: "#B9362B", fontWeight: "800", fontSize: 13 }}
+                >
+                  View Recipe →
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
   if (showRecipe && recipe) {
     return (
       <SafeAreaView style={styles.container}>
@@ -255,19 +546,30 @@ export default function RecipeScreen() {
             <Text style={styles.eyebrow}>🍃 MUNCHI AI KITCHEN</Text>
           </View>
 
+          <Pressable
+            onPress={() => setRecipe(null)}
+            style={{
+              backgroundColor: "#B9362B",
+              paddingVertical: 12,
+              paddingHorizontal: 18,
+              borderRadius: 12,
+              alignSelf: "flex-start",
+              marginLeft: 15,
+              marginBottom: 18,
+            }}
+          >
+            <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>← Back</Text>
+          </Pressable>
+
           <View style={styles.header}>
             <Text style={styles.title}>Your Recipe is Ready!</Text>
             <Text style={styles.subtitle}>
-              A little creativity, a delicious meal. Let's see what you can
+              A little creativity, a delicious meal. Let&apos;s see what you can
               make!
             </Text>
           </View>
 
           <View style={styles.card}>
-            <View style={styles.recipeImagePlaceholder}>
-              <Text style={styles.recipeImageEmoji}>🍳</Text>
-            </View>
-
             <Text style={styles.recipeName}>{recipe.recipe_name}</Text>
 
             <Text style={styles.recipeDescription}>{recipe.description}</Text>
@@ -301,6 +603,57 @@ export default function RecipeScreen() {
                 </View>
               ))}
             </View>
+          </View>
+
+          {/* Ingredient Detective */}
+          <View style={styles.card}>
+            <Text style={styles.ingredientsTitle}>Ingredient Detective</Text>
+
+            {recipe.missing_ingredients?.length > 0 ? (
+              <>
+                <Text style={styles.description}>
+                  These ingredients are missing from your kitchen:
+                </Text>
+
+                {recipe.missing_ingredients.map((item, index) => (
+                  <View key={index} style={{ marginBottom: 14 }}>
+                    <Text style={styles.ingredientName}>{item.name}</Text>
+
+                    {item.substitute && item.substitute !== "None" && (
+                      <Text style={styles.description}>
+                        Suggested substitute: {item.substitute}
+                      </Text>
+                    )}
+
+                    <Text style={styles.description}>
+                      {item.optional
+                        ? "Optional ingredient"
+                        : "Required ingredient"}
+                    </Text>
+                  </View>
+                ))}
+
+                <Pressable
+                  style={styles.generateButton}
+                  onPress={handleAdaptRecipe}
+                  disabled={isAdapting}
+                >
+                  <Text style={styles.generateButtonText}>
+                    {isAdapting ? "Adapting Recipe..." : "Adapt My Recipe"}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text style={{ color: "#4D6242" }}>
+                You have everything needed for this recipe!
+              </Text>
+            )}
+
+            {recipe.adaptation_note && (
+              <Text style={[styles.description, { marginTop: 12 }]}>
+                AI Adaptation: {recipe.adaptation_note}
+              </Text>
+            )}
           </View>
 
           {/* Cooking Steps */}
@@ -357,9 +710,10 @@ export default function RecipeScreen() {
         </View>
         {/* Header */}
         <View style={styles.header}>
-          <Text style={styles.title}>Let's Cook Something!</Text>
+          <Text style={styles.title}>Let&apos;s Cook Something!</Text>
           <Text style={styles.subtitle}>
-            Tell us what you have, and we'll find something delicious for you.
+            Tell us what you have, and we&apos;ll find something delicious for
+            you.
           </Text>
 
           {/* Recipe Steps */}
@@ -491,11 +845,18 @@ export default function RecipeScreen() {
               </Text>
             </View>
 
-            <View style={{ flexDirection: "row", gap: 12 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                gap: 12,
+                justifyContent: "center",
+                paddingHorizontal: 35,
+              }}
+            >
               <Pressable
                 style={[
                   styles.generateButton,
-                  { flex: 1, backgroundColor: "#EBE1D6" },
+                  { width: 105, backgroundColor: "#EBE1D6" },
                 ]}
                 onPress={() => setCurrentStep(1)}
               >
@@ -505,7 +866,7 @@ export default function RecipeScreen() {
               </Pressable>
 
               <Pressable
-                style={[styles.generateButton, { flex: 1 }]}
+                style={[styles.generateButton, { flex: 155 }]}
                 onPress={() => {
                   if (selectedEquipment.length === 0) {
                     showValidation(
