@@ -10,6 +10,16 @@ if str(BACKEND_DIR) not in sys.path:
 
 from main import app  # noqa: E402
 from routers.discovery import haversine_km  # noqa: E402
+from dependencies.auth import CurrentUser, get_current_user  # noqa: E402
+
+
+def _user(role, status="approved"):
+    return CurrentUser(
+        id="u1",
+        email="a@b.c",
+        email_confirmed=True,
+        profile={"role": role, "verification_status": status},
+    )
 
 SAMPLE_VENDORS = [
     {
@@ -48,7 +58,7 @@ SAMPLE_DEALS = [
         "discount_pct": 30.0,
         "current_price": 3.85,
         "stock_quantity": 4,
-        "expiry_date": "2026-12-18",
+        "expiry_date": "2027-01-18",
         "student_only": True,
         "status": "active",
         "created_at": "2026-12-02T15:35:05+00:00",
@@ -62,7 +72,7 @@ SAMPLE_DEALS = [
         "discount_pct": 40.0,
         "current_price": 5.10,
         "stock_quantity": 6,
-        "expiry_date": "2026-12-12",
+        "expiry_date": "2027-01-12",
         "student_only": True,
         "status": "active",
         "created_at": "2026-12-04T12:16:28+00:00",
@@ -76,7 +86,7 @@ SAMPLE_DEALS = [
         "discount_pct": 50.0,
         "current_price": 3.00,
         "stock_quantity": 2,
-        "expiry_date": "2026-12-11",
+        "expiry_date": "2027-01-11",
         "student_only": False,
         "status": "active",
         "created_at": "2026-12-05T10:00:00+00:00",
@@ -118,6 +128,10 @@ class _FakeQuery:
         self.filters.append(("lte", field, value))
         return self
 
+    def or_(self, expr: str):
+        self.filters.append(("or", "expiry_date", expr))
+        return self
+
     def execute(self):
         source = SAMPLE_DEALS if self.table_name == "deals" else SAMPLE_VENDORS
         vendor_map = {v["id"]: v for v in SAMPLE_VENDORS}
@@ -134,6 +148,10 @@ class _FakeQuery:
                     match = False
                 elif op == "lte" and not (current is not None and current <= value):
                     match = False
+                elif op == "or" and current is not None:
+                    min_date = value.split("gte.")[-1]
+                    if str(current) < min_date:
+                        match = False
             if match:
                 copy_item = dict(item)
                 if self.join_vendors:
@@ -150,6 +168,27 @@ class _FakeSupabase:
 class DiscoveryRouterTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
+        self._login("student")
+        self.addCleanup(app.dependency_overrides.clear)
+
+    def _login(self, role, status="approved"):
+        app.dependency_overrides[get_current_user] = lambda: _user(role, status)
+
+    @patch("routers.discovery.get_supabase_admin", return_value=_FakeSupabase())
+    def test_viewer_rules(self, _mock_supabase):
+        def prices(query=""):
+            deals = self.client.get(f"/discovery/deals{query}").json()["deals"]
+            return {d["id"]: d["current_price"] for d in deals}
+
+        self.assertEqual(set(prices()), {"d1", "d2", "d3"})
+        self._login("student", "unverified")
+        self.assertEqual(set(prices()), {"d3"})
+        self._login("vendor")
+        self.assertEqual(set(prices()), {"d3"})
+
+    def test_login_required(self):
+        app.dependency_overrides.clear()
+        self.assertEqual(self.client.get("/discovery/deals").status_code, 401)
 
     def test_haversine_known_distance(self):
         dist = haversine_km(5.3558, 100.3019, 5.3554, 100.3016)
@@ -163,7 +202,7 @@ class DiscoveryRouterTests(unittest.TestCase):
         resp_dist_no_coords = self.client.get("/discovery/deals?max_distance_km=2")
         self.assertEqual(resp_dist_no_coords.status_code, 400)
 
-    @patch("routers.discovery.get_supabase", return_value=_FakeSupabase())
+    @patch("routers.discovery.get_supabase_admin", return_value=_FakeSupabase())
     def test_discover_deals_search_and_filters(self, _mock_supabase):
         resp = self.client.get(
             "/discovery/deals?lat=5.3558&lng=100.3019&max_distance_km=1&q=onigiri"
@@ -180,7 +219,7 @@ class DiscoveryRouterTests(unittest.TestCase):
         self.assertEqual(resp_cat.status_code, 200)
         self.assertEqual([d["id"] for d in resp_cat.json()["deals"]], ["d3"])
 
-    @patch("routers.discovery.get_supabase", return_value=_FakeSupabase())
+    @patch("routers.discovery.get_supabase_admin", return_value=_FakeSupabase())
     def test_discover_vendors_bounds_and_vendor_deals(self, _mock_supabase):
         resp = self.client.get(
             "/discovery/vendors?min_lat=5.35&max_lat=5.36&min_lng=100.29&max_lng=100.31&only_with_deals=true"
@@ -198,7 +237,7 @@ class DiscoveryRouterTests(unittest.TestCase):
         resp_missing = self.client.get("/discovery/vendors/unknown/deals")
         self.assertEqual(resp_missing.status_code, 404)
 
-    @patch("routers.discovery.get_supabase", return_value=_FakeSupabase())
+    @patch("routers.discovery.get_supabase_admin", return_value=_FakeSupabase())
     def test_zero_distance_sorts_first(self, _mock_supabase):
         resp = self.client.get("/discovery/deals?lat=5.3554&lng=100.3016&sort_by=distance")
         self.assertEqual(resp.status_code, 200)
@@ -206,7 +245,7 @@ class DiscoveryRouterTests(unittest.TestCase):
         self.assertEqual(deals[0]["id"], "d1")
         self.assertEqual(deals[0]["distance_km"], 0.0)
 
-    @patch("routers.discovery.get_supabase", return_value=_FakeSupabase())
+    @patch("routers.discovery.get_supabase_admin", return_value=_FakeSupabase())
     def test_categories_endpoint(self, _mock_supabase):
         resp = self.client.get("/discovery/categories")
         self.assertEqual(resp.status_code, 200)

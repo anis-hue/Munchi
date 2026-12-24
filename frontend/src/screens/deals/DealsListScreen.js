@@ -38,7 +38,7 @@ function formatCategory(value) {
   return value.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function DealCard({ deal, showVerifyNudge = false, onPress, width }) {
+function DealCard({ deal, showVerifyNudge = false, matchCount = 0, onPress, width }) {
   return (
     <Pressable
       onPress={onPress}
@@ -59,6 +59,11 @@ function DealCard({ deal, showVerifyNudge = false, onPress, width }) {
         <View style={styles.tagRow}>
           {/* Only halal / not halal on the card. Other tags are shown as rows. */}
           <TagPills tags={(deal.tags || []).filter((key) => key === 'halal')} notHalal={deal.is_halal === false} />
+          {matchCount > 0 ? (
+            <View style={styles.matchPill}>
+              <Text style={styles.matchText}>Matches your taste</Text>
+            </View>
+          ) : null}
         </View>
 
       <Text style={styles.vendor}>
@@ -90,7 +95,7 @@ function DealCard({ deal, showVerifyNudge = false, onPress, width }) {
 // A Netflix-style row: a title and a horizontal scroll of cards.
 const ROW_CARD_WIDTH = 240;
 
-function DealRow({ title, deals, showVerifyNudge, onOpen }) {
+function DealRow({ title, deals, showVerifyNudge, preferences, onOpen }) {
   return (
     <View style={styles.rowBlock}>
       <Text style={styles.rowTitle}>{title}</Text>
@@ -100,6 +105,7 @@ function DealRow({ title, deals, showVerifyNudge, onOpen }) {
             <DealCard
               deal={deal}
               showVerifyNudge={showVerifyNudge}
+              matchCount={matchedPreferences(deal, preferences).length}
               width={ROW_CARD_WIDTH}
               onPress={() => onOpen(deal)}
             />
@@ -279,6 +285,7 @@ export default function DealsListScreen({ navigation }) {
             title={row.title}
             deals={row.deals}
             showVerifyNudge={isUnverifiedStudent}
+            preferences={profile?.preferences}
             onOpen={(deal) => navigation.navigate('DealDetail', { dealId: deal.id })}
           />
         ))
@@ -289,6 +296,7 @@ export default function DealsListScreen({ navigation }) {
               key={deal.id}
               deal={deal}
               showVerifyNudge={isUnverifiedStudent}
+              matchCount={matchedPreferences(deal, profile?.preferences).length}
               width={cardWidth}
               onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
             />
@@ -359,6 +367,20 @@ const styles = StyleSheet.create({
   rowTitle: { fontSize: 17, fontWeight: '800', color: colors.text, marginBottom: spacing.sm },
   rowContent: { paddingRight: spacing.md },
   rowItem: { marginRight: spacing.md },
+  studentPill: {
+    backgroundColor: colors.infoBg,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  studentPillText: { fontSize: 12, fontWeight: '600', color: colors.info },
+  matchPill: {
+    backgroundColor: '#FFEDD5',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  matchText: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
   emptyCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
