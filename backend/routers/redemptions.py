@@ -30,7 +30,7 @@ CLAIM_ERRORS = {
     "deal_not_found": (404, "Deal not found"),
     "deal_unavailable": (409, "This deal is no longer available"),
     "sold_out": (409, "This deal is sold out"),
-    "limit_reached": (409, "You have reached the limit of 3 claims for this deal"),
+    "limit_reached": (409, "You have reached the limit of 3 claims for today"),
     "try_again": (503, "Could not create a code, please try again"),
 }
 

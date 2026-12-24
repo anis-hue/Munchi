@@ -157,7 +157,7 @@ export default function DealDetailScreen({ navigation, route }) {
               <Text style={styles.claimTitle}>Claim in store</Text>
               <Text style={styles.claimText}>
                 Slide to get a QR code and a 4-digit code, valid for 10 minutes. Pay the vendor directly at the
-                counter. You can claim up to 3 of this deal.
+                counter. You can make up to 3 claims a day, across all deals.
               </Text>
               <SlideToConfirm
                 label="Slide to claim in store"
