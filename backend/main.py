@@ -1,6 +1,9 @@
 
 import os
+import sys
 import json
+from pathlib import Path
+
 from dotenv import load_dotenv
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,12 +11,19 @@ from pydantic import BaseModel
 from google import genai
 from google.genai import errors
 
+BACKEND_DIR = str(Path(__file__).resolve().parent)
+if BACKEND_DIR not in sys.path:
+    sys.path.insert(0, BACKEND_DIR)
+
+from routers import admin, deals, discovery, users, verification
+
 load_dotenv()
 
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
 
-app = FastAPI(title="Munchi API")
+app = FastAPI(title="Munchi API", version="0.1.0")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -23,14 +33,27 @@ app.add_middleware(
 )
 
 
+# Team modules
+app.include_router(deals.router, prefix="/deals", tags=["Deals"])
+app.include_router(discovery.router, prefix="/discovery", tags=["Discovery"])
+app.include_router(users.router, prefix="/users", tags=["Users"])
+app.include_router(verification.router, prefix="/verification", tags=["Student verification"])
+app.include_router(admin.router, prefix="/admin", tags=["Admin"])
+
+
+# AI Recipe Maker
 class RecipeRequest(BaseModel):
     ingredients: list[str]
     equipment: list[str]
 
 
 @app.get("/")
-def root():
-    return {"message": "Munchi backend is running!"}
+def health_check():
+    return {
+        "status": "ok",
+        "service": "Munchi Backend",
+        "message": "Munchi backend is running!"
+    }
 
 
 @app.get("/test-gemini")
@@ -46,7 +69,6 @@ def generate_recipe(request: RecipeRequest):
     if client is None:
         return {"error": "Gemini API key not found"}
 
-    
     prompt = f"""
     You are a helpful cooking assistant for the Munchi food-saving app.
 
@@ -83,34 +105,29 @@ def generate_recipe(request: RecipeRequest):
     or additional explanations.
     """
 
-
-    
     try:
         response = client.models.generate_content(
             model="gemini-3.5-flash-lite",
             contents=prompt,
-            config={
-                "response_mime_type": "application/json"
-            }
+            config={"response_mime_type": "application/json"}
         )
 
         recipe_data = json.loads(response.text)
-
         return {"recipe": recipe_data}
 
     except errors.ServerError as e:
         print("Gemini server error:", e)
-
         return {
             "error": "Our AI kitchen is busy right now. Please try again in a moment!"
         }
 
     except Exception as e:
         print("Recipe generation error:", e)
-
         return {
             "error": "Something went wrong while generating your recipe. Please try again."
         }
 
 
-    return {"recipe": recipe_data}
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)
