@@ -13,23 +13,36 @@ export const DIET_TAGS = [
 
 const BY_KEY = Object.fromEntries(DIET_TAGS.map((tag) => [tag.key, tag]));
 
-export function TagPills({ tags }) {
+// Short symbols on the deal pills. The filter buttons keep the full words.
+const PILL_TEXT = { spicy: '🌶️' };
+
+// Pills on a deal. Pass notHalal to also show "Not halal" (grey).
+export function TagPills({ tags, notHalal = false }) {
   const known = (tags || []).map((key) => BY_KEY[key]).filter(Boolean);
-  if (known.length === 0) return null;
+  if (known.length === 0 && !notHalal) return null;
 
   return (
     <View style={styles.row}>
       {known.map((tag) => (
-        <View key={tag.key} style={[styles.pill, { backgroundColor: tag.bg }]}>
-          <Text style={[styles.pillText, { color: tag.text }]}>{tag.label}</Text>
+        <View
+          key={tag.key}
+          style={[styles.pill, { backgroundColor: tag.bg }]}
+          accessibilityLabel={tag.label}
+        >
+          <Text style={[styles.pillText, { color: tag.text }]}>{PILL_TEXT[tag.key] ?? tag.label}</Text>
         </View>
       ))}
+      {notHalal ? (
+        <View style={[styles.pill, { backgroundColor: '#E5E7EB' }]}>
+          <Text style={[styles.pillText, { color: '#374151' }]}>Not halal</Text>
+        </View>
+      ) : null}
     </View>
   );
 }
 
 // Multi-select toggle buttons. `selected` is an array of tag keys.
-export function TagPicker({ selected, onChange, label }) {
+export function TagPicker({ selected, onChange, label, options = DIET_TAGS }) {
   function toggle(key) {
     onChange(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key]);
   }
@@ -38,7 +51,7 @@ export function TagPicker({ selected, onChange, label }) {
     <View style={styles.picker}>
       {label ? <Text style={styles.pickerLabel}>{label}</Text> : null}
       <View style={styles.row}>
-        {DIET_TAGS.map((tag) => {
+        {options.map((tag) => {
           const on = selected.includes(tag.key);
           return (
             <Pressable

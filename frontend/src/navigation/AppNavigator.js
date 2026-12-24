@@ -19,6 +19,7 @@ import DealFormScreen from '../screens/deals/DealFormScreen';
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
 import AdminUsersScreen from '../screens/admin/AdminUsersScreen';
 import AdminVerificationsScreen from '../screens/admin/AdminVerificationsScreen';
+import AdminVendorsScreen from '../screens/admin/AdminVendorsScreen';
 import DiscoverDealsScreen from '../screens/discovery/DiscoverDealsScreen';
 import VendorDealsScreen from '../screens/discovery/VendorDealsScreen';
 import FoodPreferencesScreen from '../screens/preferences/FoodPreferencesScreen';
@@ -98,6 +99,7 @@ export default function AppNavigator() {
                 component={AdminVerificationsScreen}
                 options={{ title: 'Review verifications' }}
               />
+              <Stack.Screen name="AdminVendors" component={AdminVendorsScreen} options={{ title: 'Vendor halal status' }} />
             </>
           ) : null}
         </>

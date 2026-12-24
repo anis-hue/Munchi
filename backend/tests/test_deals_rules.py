@@ -23,7 +23,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from dependencies.auth import CurrentUser, get_current_user  # noqa: E402
 from main import app  # noqa: E402
-from routers.deals import check_prices, expected_current_price  # noqa: E402
+from routers.deals import (  # noqa: E402
+    apply_viewer_pricing,
+    can_view,
+    check_prices,
+    expected_current_price,
+)
 
 VENDOR_ID = "11111111-1111-1111-1111-111111111111"
 client = TestClient(app)
@@ -95,6 +100,58 @@ def test_current_price_above_original_is_rejected():
 
 
 # ---------------------------------------------------------------------------
+# Non-students: half the student discount on student-only deals
+# ---------------------------------------------------------------------------
+def stored_deal(student_only: bool = True, discount: float = 40, original: float = 8.50) -> dict:
+    return {
+        "id": "22222222-2222-2222-2222-222222222222",
+        "vendor_id": VENDOR_ID,
+        "original_price": original,
+        "discount_pct": discount,
+        "current_price": float(expected_current_price(original, discount)),
+        "student_only": student_only,
+    }
+
+
+def test_verified_student_sees_the_full_discount():
+    deal = stored_deal()
+    [shown] = apply_viewer_pricing([deal], make_user("student", verified=True))
+    assert shown is deal  # untouched
+    assert shown["current_price"] == 5.10
+
+
+def test_non_student_gets_half_the_discount_on_student_only_deals():
+    [shown] = apply_viewer_pricing([stored_deal()], make_user("student", verified=False))
+    assert shown["discount_pct"] == 20
+    assert shown["full_discount_pct"] == 40
+    assert shown["current_price"] == 6.80  # 8.50 x (1 - 20%)
+
+
+def test_half_discount_rounds_to_cents():
+    [shown] = apply_viewer_pricing(
+        [stored_deal(discount=25, original=5.90)], make_user("student", verified=False)
+    )
+    assert shown["discount_pct"] == 12.5
+    assert shown["current_price"] == 5.16  # 5.90 x 0.875 = 5.1625
+
+
+def test_non_student_pricing_leaves_open_deals_alone():
+    deal = stored_deal(student_only=False)
+    [shown] = apply_viewer_pricing([deal], make_user("student", verified=False))
+    assert shown is deal
+
+
+def test_vendors_and_admins_do_not_get_viewer_pricing():
+    deal = stored_deal()
+    assert apply_viewer_pricing([deal], make_user("vendor")) == [deal]
+    assert apply_viewer_pricing([deal], make_user("admin")) == [deal]
+
+
+def test_non_student_can_view_student_only_deals():
+    assert can_view(stored_deal(), make_user("student", verified=False)) is True
+
+
+# ---------------------------------------------------------------------------
 # Create: validation runs before the database is touched
 # ---------------------------------------------------------------------------
 def test_create_rejects_inconsistent_prices():
@@ -148,3 +205,53 @@ def test_writes_require_login():
     assert client.post("/deals", json=valid_body()).status_code == 401
     assert client.patch(f"/deals/{VENDOR_ID}", json={"stock_quantity": 1}).status_code == 401
     assert client.delete(f"/deals/{VENDOR_ID}").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# Halal: set per shop, with a per-deal override
+# ---------------------------------------------------------------------------
+from routers.deals import effective_tags, halal_choice_to_db  # noqa: E402
+
+
+def test_deal_follows_a_halal_shop():
+    assert effective_tags(["veg"], None, shop_is_halal=True) == ["halal", "veg"]
+
+
+def test_deal_follows_a_non_halal_shop():
+    assert effective_tags(["veg"], None, shop_is_halal=False) == ["veg"]
+
+
+def test_deal_can_say_not_halal_in_a_halal_shop():
+    assert effective_tags([], "not_halal", shop_is_halal=True) == []
+
+
+def test_deal_can_say_halal_in_a_non_halal_shop():
+    assert effective_tags(["spicy"], "halal", shop_is_halal=False) == ["halal", "spicy"]
+
+
+def test_stored_halal_tag_never_leaks_through_as_a_tag():
+    # Old rows may still hold 'halal' in the stored tags: the shop decides.
+    assert effective_tags(["halal"], None, shop_is_halal=False) == []
+
+
+def test_follow_shop_is_stored_as_null():
+    assert halal_choice_to_db("follow_shop") is None
+    assert halal_choice_to_db("halal") == "halal"
+    assert halal_choice_to_db("not_halal") == "not_halal"
+
+
+def test_halal_is_no_longer_a_stored_tag_in_requests():
+    from pydantic import ValidationError
+    from routers.deals import DealCreate
+
+    with pytest.raises(ValidationError):
+        DealCreate(**valid_body(tags=["halal"]))
+
+
+from routers.deals import effective_halal  # noqa: E402
+
+
+def test_effective_halal_is_false_for_a_non_halal_product():
+    assert effective_halal(None, shop_is_halal=False) is False
+    assert effective_halal("not_halal", shop_is_halal=True) is False
+    assert effective_halal("halal", shop_is_halal=False) is True

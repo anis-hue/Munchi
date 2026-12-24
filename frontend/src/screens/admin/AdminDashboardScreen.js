@@ -90,6 +90,11 @@ export default function AdminDashboardScreen({ navigation }) {
         variant="secondary"
         onPress={() => navigation.navigate('AdminUsers')}
       />
+      <PrimaryButton
+        title="Vendor halal status"
+        variant="secondary"
+        onPress={() => navigation.navigate('AdminVendors')}
+      />
       {error ? <PrimaryButton title="Try again" variant="secondary" onPress={loadStats} /> : null}
     </Screen>
   );
