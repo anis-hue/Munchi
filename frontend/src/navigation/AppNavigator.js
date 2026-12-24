@@ -21,6 +21,10 @@ import AdminUsersScreen from '../screens/admin/AdminUsersScreen';
 import AdminVerificationsScreen from '../screens/admin/AdminVerificationsScreen';
 import DiscoverDealsScreen from '../screens/discovery/DiscoverDealsScreen';
 import VendorDealsScreen from '../screens/discovery/VendorDealsScreen';
+import FoodPreferencesScreen from '../screens/preferences/FoodPreferencesScreen';
+import ClaimQRScreen from '../screens/redemptions/ClaimQRScreen';
+import MyClaimsScreen from '../screens/redemptions/MyClaimsScreen';
+import VerifyClaimScreen from '../screens/redemptions/VerifyClaimScreen';
 import { colors } from '../theme';
 
 const Stack = createNativeStackNavigator();
@@ -62,6 +66,15 @@ export default function AppNavigator() {
             component={VendorDealsScreen}
             options={({ route }) => ({ title: route.params?.vendorName || 'Store deals' })}
           />
+          <Stack.Screen name="DealsList" component={DealsListScreen} options={{ title: 'Browse deals' }} />
+          <Stack.Screen name="DealDetail" component={DealDetailScreen} options={{ title: 'Deal details' }} />
+          <Stack.Screen
+            name="FoodPreferences"
+            component={FoodPreferencesScreen}
+            options={{ title: 'Food preferences' }}
+          />
+          <Stack.Screen name="ClaimQR" component={ClaimQRScreen} options={{ title: 'Your claim' }} />
+          <Stack.Screen name="MyClaims" component={MyClaimsScreen} options={{ title: 'My claims' }} />
           <Stack.Screen name="Profile" component={ProfileScreen} options={{ title: 'My profile' }} />
           <Stack.Screen name="EditProfile" component={EditProfileScreen} options={{ title: 'Edit profile' }} />
           <Stack.Screen
@@ -73,6 +86,7 @@ export default function AppNavigator() {
             <>
               <Stack.Screen name="ManageDeals" component={ManageDealsScreen} options={{ title: 'Manage deals' }} />
               <Stack.Screen name="DealForm" component={DealFormScreen} options={{ title: 'Deal' }} />
+              <Stack.Screen name="VerifyClaim" component={VerifyClaimScreen} options={{ title: 'Verify at counter' }} />
             </>
           ) : null}
           {isAdmin ? (

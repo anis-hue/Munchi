@@ -6,9 +6,13 @@ import { useFocusEffect } from '@react-navigation/native';
 import Screen from '../../components/Screen';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
+import SlideToConfirm from '../../components/SlideToConfirm';
 import StatusBadge from '../../components/StatusBadge';
+import DealImage from '../../components/DealImage';
+import { TagPills } from '../../components/DietTags';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
+import { expiryLabel } from '../../lib/expiry';
 import { colors, spacing } from '../../theme';
 
 function formatMoney(value) {
@@ -33,6 +37,24 @@ export default function DealDetailScreen({ navigation, route }) {
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState(null);
+
+  async function handleClaim() {
+    setClaiming(true);
+    setClaimError(null);
+    try {
+      const data = await apiRequest('/redemptions/claims', {
+        method: 'POST',
+        body: { deal_id: dealId },
+      });
+      navigation.navigate('ClaimQR', { claim: data.claim, dealTitle: data.deal_title });
+    } catch (claimFailure) {
+      setClaimError(claimFailure.message);
+    } finally {
+      setClaiming(false);
+    }
+  }
 
   const loadDeal = useCallback(async () => {
     try {
@@ -79,6 +101,9 @@ export default function DealDetailScreen({ navigation, route }) {
 
       {deal ? (
         <>
+          <View style={styles.photoCard}>
+            <DealImage uri={deal.image_url} category={deal.category} height={220} />
+          </View>
           <View style={styles.card}>
             <View style={styles.badges}>
               <StatusBadge type="dealStatus" value={deal.status} />
@@ -90,6 +115,7 @@ export default function DealDetailScreen({ navigation, route }) {
             </View>
 
             <Text style={styles.title}>{deal.title}</Text>
+            <TagPills tags={deal.tags} />
             <Text style={styles.vendor}>{deal.vendor_name || 'Campus Vendor'}</Text>
 
             <View style={styles.priceBox}>
@@ -106,12 +132,31 @@ export default function DealDetailScreen({ navigation, route }) {
           <View style={styles.card}>
             <DetailRow label="Category" value={deal.category || '-'} />
             <DetailRow label="Stock available" value={String(deal.stock_quantity)} />
-            <DetailRow label="Expiry date" value={deal.expiry_date || 'No expiry set'} />
+            <DetailRow
+              label="Availability"
+              value={expiryLabel(deal.expiry_date)?.text || 'No end date set'}
+            />
             <DetailRow
               label="Audience"
               value={deal.student_only ? 'Verified USM students' : 'Everyone'}
             />
           </View>
+
+          {role === 'student' && deal.status === 'active' && deal.stock_quantity > 0 ? (
+            <View style={styles.card}>
+              <MessageBanner type="error" message={claimError} />
+              <Text style={styles.claimTitle}>Claim in store</Text>
+              <Text style={styles.claimText}>
+                Slide to get a QR code and a 4-digit code, valid for 10 minutes. Pay the vendor directly at the
+                counter. You can claim up to 3 of this deal.
+              </Text>
+              <SlideToConfirm
+                label="Slide to claim in store"
+                loading={claiming}
+                onConfirm={handleClaim}
+              />
+            </View>
+          ) : null}
 
           {canEdit ? (
             <PrimaryButton
@@ -126,6 +171,14 @@ export default function DealDetailScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  photoCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.md,
+  },
   loader: { marginVertical: spacing.xl },
   card: {
     backgroundColor: colors.surface,
@@ -166,6 +219,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
   },
+  claimTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+  claimText: { fontSize: 14, color: colors.textMuted, lineHeight: 20, marginTop: 4 },
   rowLabel: { fontSize: 14, color: colors.textMuted },
   rowValue: { fontSize: 14, fontWeight: '600', color: colors.text },
 });

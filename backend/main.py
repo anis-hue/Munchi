@@ -15,7 +15,7 @@ BACKEND_DIR = str(Path(__file__).resolve().parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-from routers import admin, deals, discovery, users, verification
+from routers import admin, deals, discovery, redemptions, users, verification
 
 load_dotenv()
 
@@ -39,6 +39,7 @@ app.include_router(discovery.router, prefix="/discovery", tags=["Discovery"])
 app.include_router(users.router, prefix="/users", tags=["Users"])
 app.include_router(verification.router, prefix="/verification", tags=["Student verification"])
 app.include_router(admin.router, prefix="/admin", tags=["Admin"])
+app.include_router(redemptions.router, prefix="/redemptions", tags=["Redemptions"])
 
 
 # AI Recipe Maker

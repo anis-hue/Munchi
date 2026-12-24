@@ -21,7 +21,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from postgrest.exceptions import APIError
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from core.supabase_admin import get_supabase_admin
 from dependencies.auth import CurrentUser, get_current_user, require_role
@@ -33,10 +33,10 @@ if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
 DealStatus = Literal["active", "sold_out", "expired", "paused"]
+DealTag = Literal["halal", "veg", "no_nuts", "spicy"]
+MAX_TAGS = 4
 PRICE_TOLERANCE = Decimal("0.01")
 MANAGER_ROLES = ("vendor", "admin")
-
-
 # ---------------------------------------------------------------------------
 # Price rules
 # ---------------------------------------------------------------------------
@@ -78,6 +78,19 @@ class DealCreate(BaseModel):
     student_only: bool = True
     status: DealStatus = "active"
 
+    image_url: str | None = Field(default=None, max_length=500)
+    tags: list[DealTag] = Field(default_factory=list, max_length=MAX_TAGS)
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, value: str | None) -> str | None:
+        if value is None or value == "":
+            return None
+        if not value.lower().startswith(("http://", "https://")):
+            raise ValueError("Photo link must start with http:// or https://")
+        return value
+
+
     @model_validator(mode="after")
     def check_rules(self):
         check_prices(self.original_price, self.discount_pct, self.current_price)
@@ -93,6 +106,18 @@ class DealUpdate(BaseModel):
     discount_pct: float | None = Field(default=None, ge=0, le=90)
     stock_quantity: int | None = Field(default=None, ge=0, le=100000)
     status: DealStatus | None = None
+    expiry_date: date | None = None
+    clear_expiry: bool = False
+    image_url: str | None = Field(default=None, max_length=500)
+    clear_image: bool = False
+    tags: list[DealTag] | None = Field(default=None, max_length=MAX_TAGS)
+
+    @field_validator("image_url")
+    @classmethod
+    def check_image_url(cls, value: str | None) -> str | None:
+        if value is not None and not value.lower().startswith(("http://", "https://")):
+            raise ValueError("Photo link must start with http:// or https://")
+        return value
 
 
 # ---------------------------------------------------------------------------
@@ -268,7 +293,20 @@ def update_deal(
     existing = load_deal(deal_id)
     ensure_can_manage_vendor(existing["vendor_id"], user)
 
-    updates = payload.model_dump(exclude_none=True)
+    if payload.expiry_date is not None and payload.clear_expiry:
+        raise HTTPException(status_code=422, detail="Choose either a new expiry date or clear it, not both")
+    if payload.expiry_date is not None and payload.expiry_date < date.today():
+        raise HTTPException(status_code=422, detail="Expiry date cannot be in the past")
+    if payload.image_url is not None and payload.clear_image:
+        raise HTTPException(status_code=422, detail="Choose either a new photo link or remove it, not both")
+
+    updates = payload.model_dump(exclude_none=True, exclude={"clear_expiry", "clear_image"})
+    if payload.clear_expiry:
+        updates["expiry_date"] = None
+    if payload.clear_image:
+        updates["image_url"] = None
+    if "expiry_date" in updates:
+        updates["expiry_date"] = updates["expiry_date"].isoformat() if updates["expiry_date"] else None
     if not updates:
         raise HTTPException(status_code=400, detail="No fields provided to update")
 

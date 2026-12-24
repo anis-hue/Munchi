@@ -1,6 +1,7 @@
 // Temporary home screen shown after login.
 // Other modules (deals, discovery, recipes) will replace or link from this
 // screen. Module 1 adds the "My profile" entry point here.
+import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Screen from '../components/Screen';
 import PrimaryButton from '../components/PrimaryButton';
@@ -11,6 +12,16 @@ import { colors, spacing } from '../theme';
 
 export default function HomeScreen({ navigation }) {
   const { profile, profileError, refreshProfile, signOut } = useAuth();
+
+  // First sign-in: students who have not saved or skipped food preferences
+  // are taken to the picker once. Save and Skip both mark it as done.
+  const needsPreferences =
+    profile?.role === 'student' && profile?.preferences_onboarded === false;
+  useEffect(() => {
+    if (needsPreferences) {
+      navigation.reset({ index: 0, routes: [{ name: 'FoodPreferences' }] });
+    }
+  }, [needsPreferences, navigation]);
 
   return (
     <Screen>
@@ -36,6 +47,34 @@ export default function HomeScreen({ navigation }) {
         title="Discover nearby deals"
         onPress={() => navigation.navigate('DiscoverDeals')}
       />
+      {profile?.role === 'student' ? (
+        <PrimaryButton
+          title="Browse deals"
+          variant="secondary"
+          onPress={() => navigation.navigate('DealsList')}
+        />
+      ) : null}
+      {profile?.role === 'student' ? (
+        <PrimaryButton
+          title="My claims"
+          variant="secondary"
+          onPress={() => navigation.navigate('MyClaims')}
+        />
+      ) : null}
+      {profile?.role === 'vendor' || profile?.role === 'admin' ? (
+        <PrimaryButton
+          title="Manage deals"
+          variant="secondary"
+          onPress={() => navigation.navigate('ManageDeals')}
+        />
+      ) : null}
+      {profile?.role === 'vendor' || profile?.role === 'admin' ? (
+        <PrimaryButton
+          title="Verify claim at counter"
+          variant="secondary"
+          onPress={() => navigation.navigate('VerifyClaim')}
+        />
+      ) : null}
       {profile?.role === 'admin' ? (
         <PrimaryButton
           title="Admin dashboard"

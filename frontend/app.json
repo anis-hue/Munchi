@@ -1,4 +1,3 @@
-
 {
   "expo": {
     "name": "Munchi",
@@ -29,6 +28,12 @@
       "expo-font",
       "expo-sqlite",
       "expo-location",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Allow Munchi to use the camera to scan student QR codes at the counter."
+        }
+      ],
       [
         "expo-splash-screen",
         {

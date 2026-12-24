@@ -2,15 +2,19 @@
 // Verified students and admins see student-only deals automatically;
 // the backend enforces this rule in GET /deals.
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import Screen from '../../components/Screen';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
+import DealImage from '../../components/DealImage';
+import { TagPills, TagPicker, matchesTagFilter } from '../../components/DietTags';
+import ExpiryBadge from '../../components/ExpiryBadge';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
+import { matchedPreferences, sortByPreferences } from '../../lib/preferences';
 import { colors, spacing } from '../../theme';
 
 function formatMoney(value) {
@@ -23,21 +27,32 @@ function formatCategory(value) {
   return value.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
 }
 
-function DealCard({ deal, onPress }) {
+function DealCard({ deal, matchCount = 0, onPress, width }) {
   return (
     <Pressable
       onPress={onPress}
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+      style={({ pressed }) => [styles.card, { width }, pressed && styles.cardPressed]}
       accessibilityRole="button"
     >
-      <View style={styles.cardHeader}>
-        <Text style={styles.title}>{deal.title}</Text>
+      <View style={styles.imageWrap}>
+        <DealImage uri={deal.image_url} category={deal.category} />
         {deal.discount_pct > 0 ? (
           <View style={styles.discountBadge}>
             <Text style={styles.discountText}>-{Math.round(deal.discount_pct)}%</Text>
           </View>
         ) : null}
       </View>
+
+      <View style={styles.cardBody}>
+        <Text style={styles.title} numberOfLines={2}>{deal.title}</Text>
+        <View style={styles.tagRow}>
+          <TagPills tags={deal.tags} />
+          {matchCount > 0 ? (
+            <View style={styles.matchPill}>
+              <Text style={styles.matchText}>Matches your taste</Text>
+            </View>
+          ) : null}
+        </View>
 
       <Text style={styles.vendor}>
         {deal.vendor_name || 'Campus Vendor'} · {formatCategory(deal.category)}
@@ -52,14 +67,13 @@ function DealCard({ deal, onPress }) {
 
       <View style={styles.metaRow}>
         <Text style={styles.metaText}>{deal.stock_quantity} left</Text>
-        {deal.expiry_date ? (
-          <Text style={styles.metaText}>Expires {deal.expiry_date}</Text>
-        ) : null}
+        {deal.expiry_date ? <ExpiryBadge expiryDate={deal.expiry_date} /> : null}
         {deal.student_only ? (
           <View style={styles.studentPill}>
             <Text style={styles.studentPillText}>Student only</Text>
           </View>
         ) : null}
+      </View>
       </View>
     </Pressable>
   );
@@ -71,10 +85,14 @@ export default function DealsListScreen({ navigation }) {
   const [total, setTotal] = useState(0);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState(null);
+  const [tagFilter, setTagFilter] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState(null);
 
+  const { width: windowWidth } = useWindowDimensions();
+  // Two cards side by side on wide screens (web/tablet), one on phones.
+  const cardWidth = windowWidth >= 720 ? '48.5%' : '100%';
   const canManage = profile?.role === 'vendor' || profile?.role === 'admin';
   const isUnverifiedStudent =
     profile?.role === 'student' && profile?.verification_status !== 'approved';
@@ -109,8 +127,9 @@ export default function DealsListScreen({ navigation }) {
 
   const filteredDeals = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return deals.filter((deal) => {
+    const matching = deals.filter((deal) => {
       if (categoryFilter && deal.category !== categoryFilter) return false;
+      if (!matchesTagFilter(deal, tagFilter)) return false;
       if (!needle) return true;
       return (
         (deal.title || '').toLowerCase().includes(needle) ||
@@ -118,7 +137,9 @@ export default function DealsListScreen({ navigation }) {
         (deal.vendor_name || '').toLowerCase().includes(needle)
       );
     });
-  }, [deals, categoryFilter, search]);
+    // Boost deals that match the student's food preferences; hide nothing.
+    return sortByPreferences(matching, profile?.preferences);
+  }, [deals, categoryFilter, tagFilter, search, profile?.preferences]);
 
   function handleRefresh() {
     setRefreshing(true);
@@ -160,6 +181,12 @@ export default function DealsListScreen({ navigation }) {
         autoCapitalize="none"
       />
 
+      <TagPicker
+        selected={tagFilter}
+        onChange={setTagFilter}
+        label="Show deals that are"
+      />
+
       {categoryOptions.length > 1 ? (
         <FilterChips
           options={categoryOptions}
@@ -189,13 +216,17 @@ export default function DealsListScreen({ navigation }) {
         </View>
       ) : null}
 
-      {filteredDeals.map((deal) => (
-        <DealCard
-          key={deal.id}
-          deal={deal}
-          onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
-        />
-      ))}
+      <View style={styles.grid}>
+        {filteredDeals.map((deal) => (
+          <DealCard
+            key={deal.id}
+            deal={deal}
+            matchCount={matchedPreferences(deal, profile?.preferences).length}
+            width={cardWidth}
+            onPress={() => navigation.navigate('DealDetail', { dealId: deal.id })}
+          />
+        ))}
+      </View>
     </Screen>
   );
 }
@@ -205,14 +236,22 @@ const styles = StyleSheet.create({
   verifyBox: { marginBottom: spacing.md },
   loader: { marginVertical: spacing.xl },
   count: { fontSize: 13, color: colors.textMuted, marginBottom: spacing.sm },
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    rowGap: spacing.md,
+  },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
+    overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
   },
+  imageWrap: { position: 'relative' },
+  cardBody: { padding: spacing.md },
+  tagRow: { marginTop: spacing.xs },
   cardPressed: { opacity: 0.9 },
   cardHeader: {
     flexDirection: 'row',
@@ -222,6 +261,9 @@ const styles = StyleSheet.create({
   },
   title: { flex: 1, fontSize: 17, fontWeight: '700', color: colors.text },
   discountBadge: {
+    position: 'absolute',
+    top: spacing.sm,
+    right: spacing.sm,
     backgroundColor: '#FFEDD5',
     borderRadius: 999,
     paddingHorizontal: 8,
@@ -251,6 +293,13 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   studentPillText: { fontSize: 12, fontWeight: '600', color: colors.info },
+  matchPill: {
+    backgroundColor: '#FFEDD5',
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  matchText: { fontSize: 12, fontWeight: '700', color: colors.primaryDark },
   emptyCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
