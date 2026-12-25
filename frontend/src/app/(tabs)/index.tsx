@@ -247,7 +247,7 @@ export default function HomeScreen() {
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Fresh Deals Near You</Text>
 
-                <Pressable onPress={() => {}}>
+                <Pressable onPress={() => router.push("/discover")}>
                   <Text style={styles.viewAll}>View all →</Text>
                 </Pressable>
               </View>
@@ -265,7 +265,18 @@ export default function HomeScreen() {
             contentContainerStyle={styles.dealsGrid}
           >
             {filteredDeals.map((deal) => (
-              <Pressable key={deal.id} style={styles.dealCard}>
+              <Pressable
+                key={deal.id}
+                style={styles.dealCard}
+                onPress={() =>
+                  router.push({
+                    pathname: "/deal-detail",
+                    params: {
+                      dealId: deal.id,
+                    },
+                  })
+                }
+              >
                 <View style={styles.dealImage}>
                   <DealImage
                     uri={deal.image_url}
@@ -313,7 +324,14 @@ export default function HomeScreen() {
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Stores Near You</Text>
 
-            <Pressable onPress={() => {}}>
+            <Pressable
+              onPress={() =>
+                router.push({
+                  pathname: "/discover",
+                  params: { view: "map" },
+                })
+              }
+            >
               <Text style={styles.viewAll}>View all →</Text>
             </Pressable>
           </View>
@@ -340,7 +358,19 @@ export default function HomeScreen() {
             {!storesLoading &&
               !storesError &&
               nearbyStores.map((store) => (
-                <Pressable key={store.id} style={styles.storeCard}>
+                <Pressable
+                  key={store.id}
+                  style={styles.storeCard}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/discover",
+                      params: {
+                        view: "map",
+                        vendorId: String(store.id),
+                      },
+                    })
+                  }
+                >
                   <View style={styles.storeIcon}>
                     <Text style={styles.storeEmoji}>🏪</Text>
                   </View>
