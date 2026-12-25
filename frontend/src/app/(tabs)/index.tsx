@@ -35,6 +35,7 @@ import {
   DMSans_600SemiBold,
   DMSans_700Bold,
 } from "@expo-google-fonts/dm-sans";
+import DealImage from "../../components/DealImage";
 const MunchiLogo = () => (
   <Svg width={42} height={42} viewBox="0 0 64 64">
     <Rect width="64" height="64" rx="18" fill="#B9362B" />
@@ -61,6 +62,7 @@ export default function HomeScreen() {
     stock_quantity: number;
     discount_pct: number;
     emoji?: string;
+    image_url?: string | null;
   };
   const [foodDeals, setFoodDeals] = useState<FoodDeal[]>([]);
   const [dealsLoading, setDealsLoading] = useState(true);
@@ -265,7 +267,11 @@ export default function HomeScreen() {
             {filteredDeals.map((deal) => (
               <Pressable key={deal.id} style={styles.dealCard}>
                 <View style={styles.dealImage}>
-                  <Text style={styles.dealEmoji}>{deal.emoji}</Text>
+                  <DealImage
+                    uri={deal.image_url}
+                    category={deal.category}
+                    height={140}
+                  />
 
                   <View style={styles.stockBadge}>
                     <Text style={styles.stockText}>

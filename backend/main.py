@@ -1,4 +1,3 @@
-
 import os
 import sys
 import json
@@ -17,7 +16,7 @@ if BACKEND_DIR not in sys.path:
 
 from routers import admin, deals, discovery, redemptions, users, verification
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent / ".env")
 
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
@@ -47,6 +46,11 @@ class RecipeRequest(BaseModel):
     ingredients: list[str]
     equipment: list[str]
 
+class AdaptRecipeRequest(BaseModel):
+    recipe: dict
+    available_ingredients: list[str]
+    missing_ingredients: list[str]
+    equipment: list[str]
 
 @app.get("/")
 def health_check():
@@ -71,40 +75,59 @@ def generate_recipe(request: RecipeRequest):
         return {"error": "Gemini API key not found"}
 
     prompt = f"""
-    You are a helpful cooking assistant for the Munchi food-saving app.
+    You are an intelligent cooking assistant for the Munchi food-saving app.
 
-    Generate ONE simple recipe using ONLY the ingredients provided.
+Generate EXACTLY 3 different simple recipes based on the user's available ingredients and cooking equipment.
 
-    Available ingredients: {", ".join(request.ingredients)}
-    Available cooking equipment: {", ".join(request.equipment)}
+Available ingredients: {", ".join(request.ingredients)}
+Available cooking equipment: {", ".join(request.equipment)}
 
-    Only suggest recipes that can be prepared using the available equipment.
+RULES:
+1. The main recipe MUST be fully achievable using ONLY the Available ingredients.
+2. Every ingredient in the "ingredients" list MUST come from Available ingredients.
+3. Never add unavailable ingredients as required ingredients.
+4. Generate 3 different recipes using creative combinations of the available ingredients.
+5. You MAY suggest up to 3 additional ingredients in "missing_ingredients" to improve the recipe's flavour, texture or nutrition.
+6. All suggested additional ingredients MUST be optional.
+7. For each missing ingredient, explain its benefit and suggest a practical substitute if possible.
+8. Do not assume common ingredients such as salt, sugar, oil, butter or spices are available.
+9. If no additional ingredients would meaningfully improve the recipe, return an empty missing_ingredients list.
+10. Only use cooking methods supported by the available equipment.
+11. Keep recipes simple, affordable and suitable for university students.
+12. Do not suggest recipes that cannot be prepared safely.
 
-    If the ingredients are insufficient for a safe or practical recipe,
-    explain what additional ingredient is needed.
+Return valid JSON with exactly this structure:
 
-    Return the recipe in valid JSON format with exactly these fields:
+{{
+    "recipes": [
+        {{
+            "recipe_name": "Recipe name",
+            "description": "Short description",
+            "cooking_time": "15 minutes",
+            "servings": 1,
+            "ingredients": [
+                {{
+                    "name": "Ingredient name",
+                    "quantity": "Quantity"
+                }}
+            ],
+            "missing_ingredients": [
+                {{
+                    "name": "Missing ingredient",
+                    "substitute": "Suggested substitute or None",
+                    "optional": true
+                }}
+            ],
+            "instructions": [
+                "Cooking step 1",
+                "Cooking step 2"
+            ]
+        }}
+    ]
+}}
 
-    {{
-        "recipe_name": "Name of the recipe",
-        "description": "Short description of the recipe",
-        "cooking_time": "Estimated cooking time, e.g. 15 minutes",
-        "servings": 1,
-        "ingredients": [
-            {{
-                "name": "Ingredient name",
-                "quantity": "Ingredient quantity"
-            }}
-        ],
-        "instructions": [
-            "First cooking step",
-            "Second cooking step"
-        ]
-    }}
-
-    Return ONLY valid JSON. Do not include Markdown code blocks
-    or additional explanations.
-    """
+Return ONLY valid JSON. Do not include Markdown code blocks or explanations.
+"""
 
     try:
         response = client.models.generate_content(
@@ -114,7 +137,7 @@ def generate_recipe(request: RecipeRequest):
         )
 
         recipe_data = json.loads(response.text)
-        return {"recipe": recipe_data}
+        return recipe_data
 
     except errors.ServerError as e:
         print("Gemini server error:", e)
@@ -128,7 +151,82 @@ def generate_recipe(request: RecipeRequest):
             "error": "Something went wrong while generating your recipe. Please try again."
         }
 
+@app.post("/adapt-recipe")
+def adapt_recipe(request: AdaptRecipeRequest):
+    if client is None:
+        return {"error": "Gemini API key not found"}
 
+    prompt = f"""
+    You are an intelligent cooking assistant for Munchi.
+
+    Adapt the original recipe using the ingredients the user has.
+
+    Original recipe:
+    {json.dumps(request.recipe)}
+
+    Available ingredients:
+    {", ".join(request.available_ingredients)}
+
+    Missing ingredients:
+    {", ".join(request.missing_ingredients)}
+
+    Available cooking equipment:
+    {", ".join(request.equipment)}
+
+    RULES:
+    1. Prioritise ingredients the user already has.
+    2. Suggest practical substitutes for missing ingredients.
+    3. Do not pretend missing ingredients are available.
+    4. If an ingredient can be skipped, explain that.
+    5. Update the recipe name, quantities and cooking instructions.
+    6. Keep the recipe simple and suitable for students.
+    7. ONLY use the cooking equipment listed above.
+    Do not assume the user has other equipment.
+
+    Return valid JSON with exactly these fields:
+
+    {{
+        "recipe_name": "Adapted recipe name",
+        "description": "Description of the adapted recipe",
+        "cooking_time": "Estimated cooking time",
+        "servings": 1,
+        "ingredients": [
+            {{
+                "name": "Ingredient name",
+                "quantity": "Quantity"
+            }}
+        ],
+        "instructions": [
+            "Cooking step 1",
+            "Cooking step 2"
+        ],
+        "adaptation_note": "Explain what changed and why"
+    }}
+
+    Return ONLY valid JSON.
+    """
+
+    try:
+        response = client.models.generate_content(
+            model="gemini-3.5-flash-lite",
+            contents=prompt,
+            config={"response_mime_type": "application/json"}
+        )
+
+        adapted_recipe = json.loads(response.text)
+        return {"recipe": adapted_recipe}
+
+    except errors.ServerError as e:
+        print("Gemini server error:", e)
+        return {
+            "error": "Our AI kitchen is busy right now. Please try again!"
+        }
+
+    except Exception as e:
+        print("Recipe adaptation error:", e)
+        return {
+            "error": "Something went wrong while adapting your recipe."
+        }
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8000)
