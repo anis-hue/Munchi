@@ -3,33 +3,34 @@
 // their latest request, and lets them submit a request when allowed.
 // The backend decides whether a request is allowed (GET /verification/me),
 // so the screen and the server always agree.
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
-import Screen from '../../components/Screen';
-import PrimaryButton from '../../components/PrimaryButton';
-import MessageBanner from '../../components/MessageBanner';
-import StatusBadge from '../../components/StatusBadge';
-import { useAuth } from '../../context/AuthContext';
-import { apiRequest } from '../../lib/api';
-import { USM_STUDENT_DOMAIN } from '../../lib/validation';
-import { colors, spacing } from '../../theme';
+import { useCallback, useEffect, useState } from "react";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import Screen from "../../components/Screen";
+import PrimaryButton from "../../components/PrimaryButton";
+import MessageBanner from "../../components/MessageBanner";
+import StatusBadge from "../../components/StatusBadge";
+import { useAuth } from "../../context/AuthContext";
+import { apiRequest } from "../../lib/api";
+import { USM_STUDENT_DOMAIN } from "../../lib/validation";
+import { colors, spacing } from "../../theme";
 
 const STATUS_TEXT = {
-  unverified: 'You have not been verified yet. Verified USM students can see student-only deals.',
-  pending: 'Your request has been sent. An administrator will review it soon.',
-  approved: 'You are a verified USM student. Student-only deals are unlocked!',
-  rejected: 'Your last request was rejected. Check the reason below, then you can try again.',
+  unverified:
+    "You have not been verified yet. Verified USM students can see student-only deals.",
+  pending: "Your request has been sent. An administrator will review it soon.",
+  approved: "You are a verified USM student. Student-only deals are unlocked!",
+  rejected:
+    "Your last request was rejected. Check the reason below, then you can try again.",
 };
 
 function formatDateTime(isoDate) {
   if (!isoDate) return null;
-  return new Date(isoDate).toLocaleString('en-MY', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
+  return new Date(isoDate).toLocaleString("en-MY", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
   });
 }
 
@@ -45,7 +46,7 @@ export default function StudentVerificationScreen() {
   const loadVerification = useCallback(async () => {
     setLoadError(null);
     try {
-      const data = await apiRequest('/verification/me');
+      const data = await apiRequest("/verification/me");
       setVerification(data);
     } catch (error) {
       setLoadError(error.message);
@@ -55,19 +56,21 @@ export default function StudentVerificationScreen() {
   }, []);
 
   // Reload whenever the screen is opened, to pick up an admin's decision.
-  useFocusEffect(
-    useCallback(() => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
       loadVerification();
-    }, [loadVerification])
-  );
+    }, 0);
+
+    return () => clearTimeout(timer);
+  }, [loadVerification]);
 
   async function handleSubmit() {
     setSubmitError(null);
     setSuccessMessage(null);
     setSubmitting(true);
     try {
-      await apiRequest('/verification/request', { method: 'POST' });
-      setSuccessMessage('Request submitted! Your status is now Pending.');
+      await apiRequest("/verification/request", { method: "POST" });
+      setSuccessMessage("Request submitted! Your status is now Pending.");
       // Update this screen and the shared profile (Profile screen badge).
       await Promise.all([loadVerification(), refreshProfile()]);
     } catch (error) {
@@ -80,7 +83,11 @@ export default function StudentVerificationScreen() {
   if (loading) {
     return (
       <Screen>
-        <ActivityIndicator size="large" color={colors.primary} style={styles.loader} />
+        <ActivityIndicator
+          size="large"
+          color={colors.primary}
+          style={styles.loader}
+        />
       </Screen>
     );
   }
@@ -89,12 +96,22 @@ export default function StudentVerificationScreen() {
     return (
       <Screen>
         <MessageBanner type="error" message={loadError} />
-        <PrimaryButton title="Try again" variant="secondary" onPress={loadVerification} />
+        <PrimaryButton
+          title="Try again"
+          variant="secondary"
+          onPress={loadVerification}
+        />
       </Screen>
     );
   }
 
-  const { verification_status: status, email, can_request, reason, latest_request: latest } = verification;
+  const {
+    verification_status: status,
+    email,
+    can_request,
+    reason,
+    latest_request: latest,
+  } = verification;
 
   return (
     <Screen>
@@ -111,23 +128,27 @@ export default function StudentVerificationScreen() {
         <View style={styles.card}>
           <Text style={styles.title}>Latest request</Text>
           <Text style={styles.detail}>USM email: {latest.usm_email}</Text>
-          <Text style={styles.detail}>Submitted: {formatDateTime(latest.submitted_at)}</Text>
+          <Text style={styles.detail}>
+            Submitted: {formatDateTime(latest.submitted_at)}
+          </Text>
           {latest.reviewed_at ? (
-            <Text style={styles.detail}>Reviewed: {formatDateTime(latest.reviewed_at)}</Text>
+            <Text style={styles.detail}>
+              Reviewed: {formatDateTime(latest.reviewed_at)}
+            </Text>
           ) : null}
-          {latest.status === 'rejected' && latest.rejection_reason ? (
+          {latest.status === "rejected" && latest.rejection_reason ? (
             <Text style={styles.reason}>Reason: {latest.rejection_reason}</Text>
           ) : null}
         </View>
       ) : null}
 
-      {status !== 'approved' && status !== 'pending' ? (
+      {status !== "approved" && status !== "pending" ? (
         <View style={styles.card}>
           <Text style={styles.title}>How verification works</Text>
           <Text style={styles.body}>
-            1. Your Munchi account must use your {USM_STUDENT_DOMAIN} email, and you must have
-            confirmed it.{'\n'}
-            2. Submit a request below.{'\n'}
+            1. Your Munchi account must use your {USM_STUDENT_DOMAIN} email, and
+            you must have confirmed it.{"\n"}
+            2. Submit a request below.{"\n"}
             3. A Munchi administrator checks it and approves or rejects it.
           </Text>
           <Text style={styles.detail}>Your account email: {email}</Text>
@@ -136,11 +157,15 @@ export default function StudentVerificationScreen() {
 
       {can_request ? (
         <PrimaryButton
-          title={status === 'rejected' ? 'Submit a new request' : 'Submit verification request'}
+          title={
+            status === "rejected"
+              ? "Submit a new request"
+              : "Submit verification request"
+          }
           onPress={handleSubmit}
           loading={submitting}
         />
-      ) : status !== 'approved' && status !== 'pending' ? (
+      ) : status !== "approved" && status !== "pending" ? (
         // Explain why the button is missing (e.g. not a USM email).
         <MessageBanner type="info" message={reason} />
       ) : null}
@@ -158,8 +183,23 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  title: { fontSize: 17, fontWeight: '700', color: colors.text, marginBottom: spacing.sm },
-  body: { fontSize: 14, color: colors.text, marginTop: spacing.sm, lineHeight: 21 },
+  title: {
+    fontSize: 17,
+    fontWeight: "700",
+    color: colors.text,
+    marginBottom: spacing.sm,
+  },
+  body: {
+    fontSize: 14,
+    color: colors.text,
+    marginTop: spacing.sm,
+    lineHeight: 21,
+  },
   detail: { fontSize: 14, color: colors.textMuted, marginTop: spacing.xs },
-  reason: { fontSize: 14, color: colors.error, marginTop: spacing.sm, fontWeight: '600' },
+  reason: {
+    fontSize: 14,
+    color: colors.error,
+    marginTop: spacing.sm,
+    fontWeight: "600",
+  },
 });

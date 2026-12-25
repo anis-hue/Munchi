@@ -88,6 +88,12 @@ export default function RegisterScreen({ navigation }) {
           );
         })}
       </View>
+      {form.role === 'student' ? (
+        <Text style={styles.roleNote}>
+          Not a USM student? Sign up as Student anyway. You can still browse and claim student deals
+          at half the student discount. A {USM_STUDENT_DOMAIN} email unlocks the full discount.
+        </Text>
+      ) : null}
       {errors.role ? <Text style={styles.error}>{errors.role}</Text> : null}
 
       <FormInput
@@ -104,7 +110,7 @@ export default function RegisterScreen({ navigation }) {
         value={form.email}
         onChangeText={(value) => updateField('email', value)}
         error={errors.email}
-        placeholder={form.role === 'student' ? `you${USM_STUDENT_DOMAIN}` : 'you@example.com'}
+        placeholder={form.role === 'student' ? `you@example.com or you${USM_STUDENT_DOMAIN}` : 'you@example.com'}
         keyboardType="email-address"
         autoCapitalize="none"
         autoComplete="email"
@@ -113,7 +119,7 @@ export default function RegisterScreen({ navigation }) {
       {showUsmHint ? (
         <MessageBanner
           type="info"
-          message={`Tip: register with your ${USM_STUDENT_DOMAIN} email to unlock student-only deals after verification.`}
+          message={`Tip: use your ${USM_STUDENT_DOMAIN} email to get the full student discount after verification. Other emails get half.`}
         />
       ) : null}
       <FormInput
@@ -164,5 +170,6 @@ const styles = StyleSheet.create({
   roleLabel: { fontSize: 16, fontWeight: '700', color: colors.text },
   roleLabelSelected: { color: colors.primaryDark },
   roleHint: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
+  roleNote: { fontSize: 13, color: colors.textMuted, marginTop: -spacing.xs, marginBottom: spacing.md },
   error: { color: colors.error, fontSize: 13, marginTop: -spacing.sm, marginBottom: spacing.md },
 });

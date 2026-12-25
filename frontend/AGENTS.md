@@ -25,9 +25,9 @@ Run lint and typecheck before declaring any task done.
 
 ## Navigation & Routing
 
-- Munchi uses **React Navigation** (`@react-navigation/native` + `native-stack`), not Expo Router (team decision, matches the README's `src/screens` layout).
-- Navigators live in `src/navigation/`, screens in `src/screens/<module>/`, shared UI in `src/components/`.
-- Auth state comes from `useAuth()` in `src/context/AuthContext.js`; the navigator shows login screens or app screens based on it.
+- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
+- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
+- Docs: https://docs.expo.dev/router/introduction.md
 
 ## Building with EAS
 

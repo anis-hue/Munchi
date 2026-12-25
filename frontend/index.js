@@ -1,5 +1,7 @@
 import { registerRootComponent } from 'expo';
 
+// Launch the main Munchi app, including Module 1 authentication
+// and the integrated navigation for all modules.
 import App from './App';
 
 // registerRootComponent calls AppRegistry.registerComponent('main', () => App);

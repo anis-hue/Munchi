@@ -11,6 +11,7 @@ verification status (those are admin-only, see Phase 6).
 """
 
 import re
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -54,6 +55,55 @@ class ProfileUpdate(BaseModel):
         if value and not PHONE_PATTERN.fullmatch(value):
             raise ValueError("Enter a valid phone number, e.g. +60 12-345 6789")
         return value
+
+
+# Must match the CHECK constraint in sql/008_food_preferences.sql.
+FoodPreferenceTag = Literal[
+    "halal", "vegetarian", "no_pork_lard", "dairy_free", "nut_free",
+    "spicy", "sweet", "savory", "comfort_food",
+    "rice_mains", "noodles", "snacks_pastries", "drinks_coffee", "ready_to_eat", "groceries",
+    "under_rm5", "half_off_plus", "supper",
+]
+
+
+class FoodPreferences(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    tags: list[FoodPreferenceTag] = Field(default_factory=list, max_length=18)
+
+
+@router.put("/me/preferences")
+def save_food_preferences(
+    payload: FoodPreferences,
+    current_user: CurrentUser = Depends(get_current_user),
+):
+    """Save the logged-in user's food preferences and mark the prompt as done."""
+    tags = list(dict.fromkeys(payload.tags))  # drop duplicates, keep order
+    result = (
+        get_supabase_admin()
+        .table("users")
+        .update({"preferences": tags, "preferences_onboarded": True})
+        .eq("id", current_user.id)
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return {"profile": result.data[0]}
+
+
+@router.post("/me/preferences/skip")
+def skip_food_preferences(current_user: CurrentUser = Depends(get_current_user)):
+    """Mark the first-sign-in prompt as done without saving any tags."""
+    result = (
+        get_supabase_admin()
+        .table("users")
+        .update({"preferences_onboarded": True})
+        .eq("id", current_user.id)
+        .execute()
+    )
+    if not result.data:
+        raise HTTPException(status_code=404, detail="Profile not found")
+    return {"profile": result.data[0]}
 
 
 @router.get("/me")
