@@ -85,7 +85,7 @@ export default function ProfileScreen({ navigation, route }) {
 
       <View style={styles.card}>
         <Text style={styles.name}>{profile.full_name || "No name yet"}</Text>
-        <StatusBadge type="role" value={profile.role} />
+        <StatusBadge type="role" value={profile.role} email={user?.email ?? profile.email} />
 
         <View style={styles.divider} />
 

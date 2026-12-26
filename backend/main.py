@@ -1,6 +1,7 @@
 import os
 import sys
 import json
+import time
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -17,9 +18,34 @@ if BACKEND_DIR not in sys.path:
 from routers import admin, deals, discovery, redemptions, users, verification
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
+# Also read the project-root .env (the location the setup guide uses).
+# load_dotenv never overrides values that are already set, so backend/.env wins.
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 api_key = os.getenv("GEMINI_API_KEY")
 client = genai.Client(api_key=api_key) if api_key else None
+
+GEMINI_RETRY_WAITS = (1, 3)  # seconds to wait before the 2nd and 3rd attempt
+
+
+def generate_json_with_retry(prompt: str):
+    """Call Gemini, retrying when Google is temporarily busy (5xx errors).
+
+    Busy spikes usually pass within seconds, so a couple of quiet retries spare
+    the user from pressing the button again. Other errors are raised at once.
+    """
+    for wait in (*GEMINI_RETRY_WAITS, None):
+        try:
+            return client.models.generate_content(
+                model="gemini-3.5-flash-lite",
+                contents=prompt,
+                config={"response_mime_type": "application/json"},
+            )
+        except errors.ServerError as e:
+            if wait is None:
+                raise
+            print(f"Gemini busy ({e.code}), retrying in {wait}s")
+            time.sleep(wait)
 
 app = FastAPI(title="Munchi API", version="0.1.0")
 
@@ -130,11 +156,7 @@ Return ONLY valid JSON. Do not include Markdown code blocks or explanations.
 """
 
     try:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config={"response_mime_type": "application/json"}
-        )
+        response = generate_json_with_retry(prompt)
 
         recipe_data = json.loads(response.text)
         return recipe_data
@@ -207,11 +229,7 @@ def adapt_recipe(request: AdaptRecipeRequest):
     """
 
     try:
-        response = client.models.generate_content(
-            model="gemini-3.5-flash-lite",
-            contents=prompt,
-            config={"response_mime_type": "application/json"}
-        )
+        response = generate_json_with_retry(prompt)
 
         adapted_recipe = json.loads(response.text)
         return {"recipe": adapted_recipe}

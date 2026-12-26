@@ -48,7 +48,7 @@ function UserCard({ account, isSelf, busy, onToggleStatus }) {
       </Text>
       <Text style={styles.email}>{account.email}</Text>
       <View style={styles.badges}>
-        <StatusBadge type="role" value={account.role} />
+        <StatusBadge type="role" value={account.role} email={account.email} />
         <StatusBadge type="account" value={account.account_status} />
         {account.role === 'student' ? (
           <StatusBadge type="verification" value={account.verification_status} />
