@@ -180,9 +180,10 @@ class DiscoveryRouterTests(unittest.TestCase):
             deals = self.client.get(f"/discovery/deals{query}").json()["deals"]
             return {d["id"]: d["current_price"] for d in deals}
 
-        self.assertEqual(set(prices()), {"d1", "d2", "d3"})
+        self.assertEqual(prices()["d2"], 5.10)
         self._login("student", "unverified")
-        self.assertEqual(set(prices()), {"d3"})
+        self.assertEqual(prices()["d2"], 6.80)
+        self.assertNotIn("d2", prices("?max_price=6"))
         self._login("vendor")
         self.assertEqual(set(prices()), {"d3"})
 
