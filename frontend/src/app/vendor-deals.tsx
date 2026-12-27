@@ -28,9 +28,16 @@ export default function VendorDealsRoute() {
           });
         }
       },
-      goBack: () => router.back(),
+      goBack: () =>
+        router.replace({
+          pathname: "/discover",
+          params: {
+            view: "map",
+            ...(params.vendorId ? { vendorId: String(params.vendorId) } : {}),
+          },
+        }),
     }),
-    [router],
+    [router, params.vendorId],
   );
 
   const route = useMemo(
