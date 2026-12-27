@@ -70,6 +70,12 @@ export default function DealCard({ deal, onPressDeal, onPressVendor }) {
         </View>
       ) : null}
 
+      {deal.full_discount_pct ? (
+        <Text style={styles.verifyNudge}>
+          Verify your @student.usm.my email to get {Math.round(deal.full_discount_pct)}% off
+        </Text>
+      ) : null}
+
       <View style={styles.divider} />
 
       <View style={styles.bottomRow}>
@@ -168,6 +174,7 @@ const styles = StyleSheet.create({
     paddingVertical: 3,
   },
   distanceText: { fontSize: 12, fontWeight: "700", color: colors.info },
+  verifyNudge: { fontSize: 12, color: colors.info, marginBottom: spacing.sm },
   divider: {
     height: 1,
     backgroundColor: "#F3F4F6",

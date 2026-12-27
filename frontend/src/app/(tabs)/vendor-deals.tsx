@@ -1,27 +1,46 @@
-import { useLocalSearchParams } from "expo-router";
+import { useMemo } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import VendorDealsScreen from "../../screens/discovery/VendorDealsScreen";
 
 export default function VendorDealsRoute() {
+  const router = useRouter();
   const params = useLocalSearchParams<{
     vendorId?: string;
     userLat?: string;
     userLng?: string;
   }>();
 
-  const userLocation =
-    params.userLat && params.userLng
-      ? {
-          lat: Number(params.userLat),
-          lng: Number(params.userLng),
+  const userLocation = useMemo(() => {
+    if (!params.userLat || !params.userLng) return null;
+    const lat = Number(params.userLat);
+    const lng = Number(params.userLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+    return { lat, lng };
+  }, [params.userLat, params.userLng]);
+
+  const navigation = useMemo(
+    () => ({
+      navigate: (screen, screenParams) => {
+        if (screen === "DealDetail" && screenParams?.dealId) {
+          router.push({
+            pathname: "/deal-detail",
+            params: { dealId: String(screenParams.dealId) },
+          });
         }
-      : null;
+      },
+    }),
+    [router],
+  );
 
-  const route = {
-    params: {
-      vendorId: params.vendorId,
-      userLocation,
-    },
-  };
+  const route = useMemo(
+    () => ({
+      params: {
+        vendorId: params.vendorId ? String(params.vendorId) : undefined,
+        userLocation,
+      },
+    }),
+    [params.vendorId, userLocation],
+  );
 
-  return <VendorDealsScreen route={route} />;
+  return <VendorDealsScreen navigation={navigation} route={route} />;
 }

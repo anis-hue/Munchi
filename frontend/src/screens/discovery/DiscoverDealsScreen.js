@@ -48,8 +48,20 @@ export default function DiscoverDealsScreen({
   initialVendorId,
 }) {
   // Open the requested view from Homepage, or default to List.
-  const [viewMode, setViewMode] = useState(
-    initialView === "map" ? "map" : "list",
+  const currentInitialKey = `${initialView || ""}:${initialVendorId || ""}`;
+  const [viewState, setViewState] = useState({
+    forInitialKey: currentInitialKey,
+    mode: initialView === "map" ? "map" : "list",
+  });
+  const viewMode =
+    viewState.forInitialKey === currentInitialKey
+      ? viewState.mode
+      : initialView === "map"
+        ? "map"
+        : "list";
+  const setViewMode = useCallback(
+    (mode) => setViewState({ forInitialKey: currentInitialKey, mode }),
+    [currentInitialKey],
   );
   const [showFilters, setShowFilters] = useState(false);
 
@@ -181,14 +193,8 @@ export default function DiscoverDealsScreen({
 
   const handleOpenDeal = useCallback(
     (deal) => {
-      console.log("DEBUG - Clicked deal:", deal?.id, deal?.title);
       if (!deal?.id) return;
-
-      console.log("DEBUG - Navigating to DealDetail");
-
       navigation.navigate("DealDetail", { dealId: deal.id });
-
-      console.log("DEBUG - Navigation command sent");
     },
     [navigation],
   );
@@ -395,9 +401,11 @@ export default function DiscoverDealsScreen({
         ) : viewMode === "map" ? (
           <VendorMapView
             vendors={vendors}
+            deals={deals}
             userLocation={userLocation}
             maxDistanceKm={maxDistanceKm}
             onSelectVendor={handleOpenVendor}
+            onPressDeal={handleOpenDeal}
             initialVendorId={initialVendorId}
           />
         ) : deals.length === 0 ? (
@@ -433,6 +441,7 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
+    paddingBottom: 120,
     width: "100%",
     maxWidth: 720,
     alignSelf: "center",

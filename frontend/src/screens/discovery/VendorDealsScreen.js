@@ -18,6 +18,8 @@ const STORE_SORT_OPTIONS = [
 
 export default function VendorDealsScreen({ navigation, route }) {
   const { vendorId, userLocation } = route.params || {};
+  const userLat = userLocation?.lat;
+  const userLng = userLocation?.lng;
   const [sortBy, setSortBy] = useState('price_asc');
   const [vendor, setVendor] = useState(null);
   const [deals, setDeals] = useState([]);
@@ -28,11 +30,11 @@ export default function VendorDealsScreen({ navigation, route }) {
   const fetchVendorDeals = useCallback(async () => {
     if (!vendorId) return { vendor: null, deals: [] };
     return getVendorDeals(vendorId, {
-      lat: userLocation?.lat,
-      lng: userLocation?.lng,
+      lat: userLat,
+      lng: userLng,
       sort_by: sortBy,
     });
-  }, [vendorId, userLocation, sortBy]);
+  }, [vendorId, userLat, userLng, sortBy]);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,13 +106,19 @@ export default function VendorDealsScreen({ navigation, route }) {
           <Text style={styles.emptyText}>No active deals at this store right now.</Text>
         </View>
       ) : (
-        deals.map((deal) => (
-          <DealCard
-            key={deal.id}
-            deal={deal}
-            onPressDeal={(item) => navigation.navigate('DealDetail', { dealId: item.id })}
-          />
-        ))
+        <View style={styles.dealsWrap}>
+          {deals.map((deal) => (
+            <DealCard
+              key={deal.id}
+              deal={deal}
+              onPressDeal={
+                navigation
+                  ? (item) => navigation.navigate('DealDetail', { dealId: item.id })
+                  : undefined
+              }
+            />
+          ))}
+        </View>
       )}
     </Screen>
   );
@@ -138,4 +146,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: { fontSize: 14, color: colors.textMuted },
+  dealsWrap: { paddingBottom: 110 },
 });
