@@ -1,6 +1,6 @@
 // 3.2 Store Deals screen: shown after tapping a vendor pin on the map or a store name.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Screen from '../../components/Screen';
 import FilterChips from '../../components/FilterChips';
 import MessageBanner from '../../components/MessageBanner';
@@ -81,6 +81,16 @@ export default function VendorDealsScreen({ navigation, route }) {
 
   return (
     <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+      {navigation?.goBack ? (
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+        >
+          <Text style={styles.backText}>← Back</Text>
+        </Pressable>
+      ) : null}
+
       {vendor ? (
         <View style={styles.headerCard}>
           <Text style={styles.vendorName}>{vendor.name?.trim()}</Text>
@@ -125,6 +135,17 @@ export default function VendorDealsScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
+  backBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.sm,
+  },
+  backText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   headerCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,

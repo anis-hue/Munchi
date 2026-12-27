@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import VendorDealsScreen from "../../screens/discovery/VendorDealsScreen";
+import VendorDealsScreen from "../screens/discovery/VendorDealsScreen";
 
 export default function VendorDealsRoute() {
   const router = useRouter();
@@ -28,6 +28,7 @@ export default function VendorDealsRoute() {
           });
         }
       },
+      goBack: () => router.back(),
     }),
     [router],
   );
