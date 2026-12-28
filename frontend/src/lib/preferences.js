@@ -74,6 +74,16 @@ const CATEGORY_MATCH = {
   rice_mains: ['rice & mains', 'rice and mains'],
 };
 
+// Halal is not stored in deal.tags any more. It comes from the deal's own
+// halal_choice ('halal' / 'not_halal'), or else from the shop's is_halal flag.
+// Backend lists that already add a 'halal' tag are also accepted.
+export function isHalalDeal(deal) {
+  if (deal.halal_choice === 'halal') return true;
+  if (deal.halal_choice === 'not_halal') return false;
+  if ((deal.tags || []).includes('halal')) return true;
+  return Boolean(deal.vendor?.is_halal ?? deal.vendors?.is_halal);
+}
+
 // Returns true if this deal matches one preference key.
 export function dealMatchesPreference(deal, key) {
   const title = (deal.title || '').toLowerCase();
@@ -83,7 +93,7 @@ export function dealMatchesPreference(deal, key) {
 
   switch (key) {
     case 'halal':
-      return tags.includes('halal');
+      return isHalalDeal(deal);
     case 'vegetarian':
       return tags.includes('veg');
     case 'nut_free':
