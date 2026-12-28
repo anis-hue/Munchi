@@ -1,6 +1,6 @@
 // 3.2 Store Deals screen: shown after tapping a vendor pin on the map or a store name.
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Screen from '../../components/Screen';
 import FilterChips from '../../components/FilterChips';
 import MessageBanner from '../../components/MessageBanner';
@@ -18,6 +18,8 @@ const STORE_SORT_OPTIONS = [
 
 export default function VendorDealsScreen({ navigation, route }) {
   const { vendorId, userLocation } = route.params || {};
+  const userLat = userLocation?.lat;
+  const userLng = userLocation?.lng;
   const [sortBy, setSortBy] = useState('price_asc');
   const [vendor, setVendor] = useState(null);
   const [deals, setDeals] = useState([]);
@@ -28,11 +30,11 @@ export default function VendorDealsScreen({ navigation, route }) {
   const fetchVendorDeals = useCallback(async () => {
     if (!vendorId) return { vendor: null, deals: [] };
     return getVendorDeals(vendorId, {
-      lat: userLocation?.lat,
-      lng: userLocation?.lng,
+      lat: userLat,
+      lng: userLng,
       sort_by: sortBy,
     });
-  }, [vendorId, userLocation, sortBy]);
+  }, [vendorId, userLat, userLng, sortBy]);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,6 +81,16 @@ export default function VendorDealsScreen({ navigation, route }) {
 
   return (
     <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+      {navigation?.goBack ? (
+        <Pressable
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+        >
+          <Text style={styles.backText}>← Back</Text>
+        </Pressable>
+      ) : null}
+
       {vendor ? (
         <View style={styles.headerCard}>
           <Text style={styles.vendorName}>{vendor.name?.trim()}</Text>
@@ -104,19 +116,36 @@ export default function VendorDealsScreen({ navigation, route }) {
           <Text style={styles.emptyText}>No active deals at this store right now.</Text>
         </View>
       ) : (
-        deals.map((deal) => (
-          <DealCard
-            key={deal.id}
-            deal={deal}
-            onPressDeal={(item) => navigation.navigate('DealDetail', { dealId: item.id })}
-          />
-        ))
+        <View style={styles.dealsWrap}>
+          {deals.map((deal) => (
+            <DealCard
+              key={deal.id}
+              deal={deal}
+              onPressDeal={
+                navigation
+                  ? (item) => navigation.navigate('DealDetail', { dealId: item.id })
+                  : undefined
+              }
+            />
+          ))}
+        </View>
       )}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
+  backBtn: {
+    alignSelf: 'flex-start',
+    paddingVertical: 6,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: spacing.sm,
+  },
+  backText: { fontSize: 13, fontWeight: '700', color: colors.primary },
   headerCard: {
     backgroundColor: colors.surface,
     borderRadius: 12,
@@ -138,4 +167,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: { fontSize: 14, color: colors.textMuted },
+  dealsWrap: { paddingBottom: 110 },
 });
