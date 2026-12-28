@@ -91,6 +91,12 @@ def get_current_user(
         )
     profile = result.data[0]
 
+    if profile.get("deleted_at"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This account has been deleted.",
+        )
+
     if profile["account_status"] == "suspended":
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -117,3 +123,8 @@ def require_role(*allowed_roles: str):
         return current_user
 
     return role_checker
+
+
+# One shared admin check, so a router and the endpoints inside it reuse the
+# same dependency (FastAPI then runs it once per request).
+require_admin = require_role("admin")

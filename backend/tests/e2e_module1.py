@@ -5,13 +5,18 @@ WHAT IT DOES
   Creates 3 temporary, auto-confirmed accounts (student, vendor, admin) whose
   emails start with "munchi-e2e-", logs in as each one, checks every Module 1
   feature and security rule against the REAL Supabase project in .env, then
-  permanently deletes those 3 accounts. Nothing else is touched, and no
-  emails are sent.
+  permanently deletes those 3 accounts. Sections 8-12 (profile upgrade,
+  phases 3-6) also use one temporary shop named "munchi-e2e shop", which is
+  kept hidden from students the whole time and deleted at the end. Nothing
+  else is changed, and no emails are sent.
+
+  The admin activity log is append-only, so the entries this test makes stay
+  in it (shown as "Removed account" / "Removed shop" after cleanup).
 
 HOW TO RUN (from the backend folder, with the virtual environment active)
   python tests/e2e_module1.py
 
-Requires SQL files 001-003 to have been run, and SUPABASE_URL, SUPABASE_KEY
+Requires SQL files 001-014 to have been run, and SUPABASE_URL, SUPABASE_KEY
 (publishable) and SUPABASE_SERVICE_ROLE_KEY in the project's .env file.
 """
 
@@ -28,6 +33,10 @@ from dotenv import load_dotenv
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 load_dotenv(BACKEND_DIR.parent / ".env")
+
+import base64  # noqa: E402
+import struct  # noqa: E402
+import zlib  # noqa: E402
 
 from fastapi.testclient import TestClient  # noqa: E402
 from supabase import create_client  # noqa: E402
@@ -70,6 +79,19 @@ def make_user(kind: str, metadata: dict, domain: str = "example.com") -> dict:
         # For calling Supabase directly, bypassing our backend (attack tests).
         "rest": {"apikey": PUBLISHABLE_KEY, "Authorization": f"Bearer {token}"},
     }
+
+
+def tiny_png() -> str:
+    """A real 1x1 PNG as base64, made here so the test needs no image files."""
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    png = (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(b"\x00\xea\x58\x0c")) + chunk(b"IEND", b""))
+    return base64.b64encode(png * 3).decode()  # repeated so it passes the minimum length
+
+
+def delete_test_shops() -> None:
+    service.table("vendors").delete().like("name", f"{TEST_PREFIX[:-1]} shop%").execute()
 
 
 def delete_leftover_test_users() -> None:
@@ -223,6 +245,131 @@ def run_tests() -> None:
     check(api.get("/users/me", headers=vendor["headers"]).status_code == 200, "Reactivated vendor works again")
 
 
+    # ---------------------------------------------------------------------
+    # Profile upgrade (phases 3-6)
+    # ---------------------------------------------------------------------
+    print("\n8. Impact, orders, food profile, settings, photo (phases 3-4)")
+    r = api.get("/users/me/impact", headers=student["headers"])
+    body = r.json() if r.status_code == 200 else {}
+    check(r.status_code == 200 and body["impact"]["completed_orders"] == 0 and body["points"]["total"] == 0,
+          "New student: impact and points start at zero", r.text)
+    check(len(body.get("achievements", [])) == 6 and not any(a["unlocked"] for a in body.get("achievements", [])),
+          "6 achievements, none unlocked yet", body.get("achievements"))
+    r = api.get("/users/me/orders", headers=student["headers"])
+    check(r.status_code == 200 and r.json()["orders"] == [], "My orders: empty for a new student", r.text)
+    check(api.get("/users/me/orders/00000000-0000-0000-0000-000000000000", headers=student["headers"]).status_code == 404,
+          "Someone else's / unknown order -> 404")
+    r = api.put("/users/me/food-profile", headers=student["headers"],
+                json={"allergies": ["peanuts", "dairy"], "price_min": 1, "price_max": 8})
+    check(r.status_code == 200 and r.json()["food_profile"]["allergies"] == ["peanuts", "dairy"], "Save food profile", r.text)
+    check(api.put("/users/me/food-profile", headers=student["headers"], json={"allergies": ["chocolate"]}).status_code == 422,
+          "Unknown allergy -> 422")
+    check(api.put("/users/me/food-profile", headers=student["headers"],
+                  json={"price_min": 9, "price_max": 2}).status_code in (400, 422), "Min price above max -> refused")
+    r = api.put("/users/me/settings", headers=student["headers"], json={"notify_promotions": True})
+    check(r.status_code == 200 and r.json()["settings"]["notify_promotions"] is True, "Save a notification setting", r.text)
+    r = httpx.get(f"{rest}/user_food_profile?select=user_id", headers=vendor["rest"])
+    check(r.status_code in (401, 403) or r.json() == [], "RLS: vendor cannot read the student's food profile", r.text)
+    r = httpx.post(f"{rest}/reward_points", headers=student["rest"],
+                   json={"user_id": student["id"], "points": 999, "reason": "cheat"})
+    check(r.status_code in (401, 403), "RLS: student cannot give themselves points", r.text)
+    r = api.post("/users/me/avatar", headers=student["headers"], json={"image_base64": tiny_png()})
+    url = r.json().get("profile", {}).get("avatar_url", "") if r.status_code == 200 else ""
+    check(r.status_code == 200 and url.startswith("https://"), "Upload a profile photo", r.text)
+    check(api.post("/users/me/avatar", headers=student["headers"],
+                   json={"image_base64": base64.b64encode(b"not an image " * 20).decode()}).status_code == 415,
+          "Non-image upload -> 415")
+    r = api.delete("/users/me/avatar", headers=student["headers"])
+    check(r.status_code == 200 and r.json()["profile"]["avatar_url"] is None, "Remove the profile photo", r.text)
+
+    print("\n9. Role-based profiles (phase 5)")
+    for who, account, key in (("student", student, "claim_deals"), ("vendor", vendor, "manage_deals"), ("admin", admin, "manage_users")):
+        r = api.get("/users/me/permissions", headers=account["headers"])
+        check(r.status_code == 200 and key in [p["key"] for p in r.json()["allowed"]], f"Permissions list for {who}", r.text)
+    r = api.get("/users/me/shop-summary", headers=vendor["headers"])
+    check(r.status_code == 200 and r.json()["shops"] == [], "Vendor without a shop: empty shop summary", r.text)
+    check(api.get("/users/me/shop-summary", headers=student["headers"]).status_code == 403, "Student -> 403 on shop summary")
+    check(api.get("/users/me/shop-summary", headers=admin["headers"]).status_code == 403, "Admin -> 403 on shop summary")
+
+    print("\n10. Admin dashboard, users, vendors, activity log (phase 6)")
+    r = api.get("/admin/overview?days=7", headers=admin["headers"])
+    check(r.status_code == 200 and r.json()["users"]["new_in_range"] >= 3, "Overview counts the new accounts", r.text[:200])
+    check(api.get("/admin/overview?days=14", headers=admin["headers"]).status_code == 422, "Unsupported range -> 422")
+    r = api.get(f"/admin/users/{student['id']}", headers=admin["headers"])
+    detail = r.json() if r.status_code == 200 else {}
+    check(r.status_code == 200 and len(detail["verifications"]) == 2 and detail["user"]["last_sign_in_at"],
+          "User detail: 2 verification requests + last sign-in", r.text[:200])
+    check({"verification.rejected", "verification.approved"} <= {e["action"] for e in detail.get("activity", [])},
+          "Verification reviews are in the activity log", detail.get("activity"))
+    r = api.patch(f"/admin/users/{student['id']}", headers=admin["headers"], json={"full_name": "E2E Fixed Name"})
+    check(r.status_code == 200 and r.json()["changed"] == ["full_name"], "Admin corrects a name", r.text)
+    check(api.patch(f"/admin/users/{student['id']}", headers=admin["headers"], json={"role": "admin"}).status_code == 422,
+          "Admin cannot change a role -> 422")
+    log = api.get("/admin/activity?target_type=user&page_size=100", headers=admin["headers"]).json()["entries"]
+    mine = [e for e in log if e["target_id"] == student["id"] and e["action"] == "user.edited"]
+    check(mine and mine[0]["details"] == {"fields": ["full_name"]}, "Log keeps the field name, not the new value", mine[:1])
+    suspended = [e for e in log if e["target_id"] == vendor["id"] and e["action"] == "user.suspended"]
+    check(len(suspended) == 1, "Suspension (section 7) is in the log", len(suspended))
+
+    shop = service.table("vendors").insert({
+        "name": f"{TEST_PREFIX[:-1]} shop", "category": "stall", "latitude": 5.356, "longitude": 100.302,
+        "approval_status": "pending", "is_active": True,
+    }).execute().data[0]
+    check(shop["is_active"] is False, "Database keeps a pending shop hidden (even if inserted as visible)", shop)
+    sid = shop["id"]
+    r = api.get("/admin/vendors?approval=pending", headers=admin["headers"])
+    check(sid in [v["id"] for v in r.json().get("vendors", [])], "Pending filter lists the new shop", r.text[:200])
+    r = api.patch(f"/admin/vendors/{sid}", headers=admin["headers"], json={"is_active": True})
+    check(r.status_code == 409, "Cannot show a shop before it is approved", r.text)
+    check(api.patch(f"/admin/vendors/{sid}", headers=admin["headers"], json={"owner_id": student["id"]}).status_code == 422,
+          "A student cannot be made shop owner")
+    r = api.patch(f"/admin/vendors/{sid}", headers=admin["headers"], json={"owner_id": vendor["id"], "is_halal": True})
+    check(r.status_code == 200 and sorted(r.json()["changed"]) == ["is_halal", "owner_id"], "Link owner + set halal", r.text)
+    r = api.get("/users/me/shop-summary", headers=vendor["headers"])
+    check(r.status_code == 200 and [s["id"] for s in r.json()["shops"]] == [sid], "The vendor now sees their shop", r.text[:200])
+    check(api.post(f"/admin/vendors/{sid}/review", headers=admin["headers"], json={"decision": "rejected"}).status_code == 422,
+          "Reject without a reason -> 422")
+    r = api.post(f"/admin/vendors/{sid}/review", headers=admin["headers"], json={"decision": "rejected", "note": "E2E test"})
+    check(r.status_code == 200 and r.json()["vendor"]["is_active"] is False and "owner_id" not in r.json()["vendor"],
+          "Reject a shop (stays hidden, owner id not exposed)", r.text)
+    r = api.get(f"/admin/vendors/{sid}", headers=admin["headers"])
+    actions = {e["action"] for e in r.json().get("activity", [])}
+    check({"vendor.owner_changed", "vendor.halal_changed", "vendor.rejected"} <= actions, "Shop changes are in the log", actions)
+    for name, account in (("student", student), ("vendor", vendor)):
+        codes = {api.get(path, headers=account["headers"]).status_code
+                 for path in ("/admin/overview", "/admin/vendors", f"/admin/vendors/{sid}", "/admin/activity",
+                              f"/admin/users/{student['id']}")}
+        check(codes == {403}, f"{name} gets 403 on the new admin endpoints", codes)
+    for name, headers in (("logged-in user", admin["rest"]), ("logged-out visitor", {"apikey": PUBLISHABLE_KEY})):
+        r = httpx.get(f"{rest}/admin_activity_log?select=id&limit=1", headers=headers)
+        check(r.status_code in (401, 403) or r.json() == [], f"RLS: {name} cannot read the activity log directly", r.text)
+
+    print("\n11. Email change keeps users in step (sql/013)")
+    new_email = f"{TEST_PREFIX}moved-{secrets.token_hex(3)}@example.com"
+    service.auth.admin.update_user_by_id(student["id"], {"email": new_email, "email_confirm": True})
+    row = service.table("users").select("email, verification_status").eq("id", student["id"]).execute().data[0]
+    check(row["email"] == new_email, "users.email follows the login email", row)
+    check(row["verification_status"] == "unverified", "Leaving the USM address removes student verification", row)
+
+    print("\n12. Deleting an account (anonymise)")
+    check(api.request("DELETE", "/users/me", headers=vendor["headers"], json={"confirm": "DELETE"}).status_code == 403,
+          "Vendors cannot self-delete (shops depend on them)")
+    check(api.request("DELETE", "/users/me", headers=student["headers"], json={"confirm": "yes"}).status_code == 400,
+          "Wrong confirmation word -> 400")
+    r = api.request("DELETE", "/users/me", headers=student["headers"], json={"confirm": "DELETE"})
+    check(r.status_code == 200, "Student deletes their account", r.text)
+    row = service.table("users").select("full_name, email, phone, deleted_at, account_status").eq("id", student["id"]).execute().data
+    check(row and row[0]["full_name"] == "Deleted user" and row[0]["email"].endswith("@deleted.munchi.invalid")
+          and row[0]["phone"] is None and row[0]["deleted_at"], "Personal details erased, row kept for history", row)
+    food = service.table("user_food_profile").select("user_id").eq("user_id", student["id"]).execute().data
+    check(food == [], "Food profile removed", food)
+    check(api.get("/users/me", headers=student["headers"]).status_code in (401, 403), "Old login no longer works")
+    check(api.patch(f"/admin/users/{student['id']}", headers=admin["headers"], json={"full_name": "Back"}).status_code == 409,
+          "Admin cannot edit a deleted account")
+    check(api.patch(f"/admin/users/{student['id']}/status", headers=admin["headers"],
+                    json={"account_status": "active"}).status_code == 409, "Admin cannot reactivate a deleted account")
+
+
 created_ids: list[str] = []
 
 if __name__ == "__main__":
@@ -233,11 +380,13 @@ if __name__ == "__main__":
             service.table(table).select("id", count="exact", head=True).execute()
         except Exception as error:
             sys.exit(f"Table '{table}' is not usable ({error}). Run backend/sql/001-003 in Supabase first.")
+    delete_test_shops()
     delete_leftover_test_users()
     try:
         run_tests()
     finally:
         print("\nCleaning up test accounts...")
+        delete_test_shops()  # first: a shop's owner link would block deleting the vendor
         for user_id in created_ids:
             try:
                 delete_test_user(user_id)

@@ -8,15 +8,19 @@ GET   /admin/verifications                      -> list verification requests
 POST  /admin/verifications/{request_id}/approve -> approve a request
 POST  /admin/verifications/{request_id}/reject  -> reject a request (reason required)
 
+Phase 6 added (routers/admin_tools.py, included below): overview/reports,
+user detail and edit, vendor management and approval, and the activity log.
+Every change made here is written to the admin activity log.
+
 Security: the admin check is attached to the WHOLE router (see `router = ...`
 below), so every endpoint here returns 401 to logged-out users and 403 to
 non-admins, even if someone forgets to add the check to a new endpoint.
 
 Deliberately NOT included (they need the team's agreement first):
-deleting accounts, changing a user's role, and editing other users' details.
+deleting accounts and changing a user's role. Admins may edit another
+user's name and phone (admin_tools.py), never their email, role or password.
 """
 
-import re
 from typing import Literal
 from uuid import UUID
 
@@ -24,10 +28,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status
 from postgrest.exceptions import APIError
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from core.activity_log import log_admin_action
+from core.admin_helpers import clean_search, page_range
 from core.supabase_admin import get_supabase_admin
-from dependencies.auth import CurrentUser, require_role
+from dependencies.auth import CurrentUser, require_admin
+from routers import admin_tools
 
-require_admin = require_role("admin")
 router = APIRouter(dependencies=[Depends(require_admin)])
 
 PROFILE_COLUMNS = (
@@ -51,21 +57,6 @@ def count_rows(table: str, **filters: str) -> int:
     for column, value in filters.items():
         query = query.eq(column, value)
     return query.execute().count or 0
-
-
-def clean_search(text: str) -> str:
-    """Keep only characters that are safe inside a search filter.
-
-    Characters such as , ( ) " have special meaning in Supabase filter
-    strings, so they are removed to stop users from injecting extra filters.
-    """
-    return re.sub(r"[^\w@.\- ]", "", text).strip()
-
-
-def page_range(page: int, page_size: int) -> tuple[int, int]:
-    """Convert page 1, 2, 3... into the row range Supabase expects."""
-    start = (page - 1) * page_size
-    return start, start + page_size - 1
 
 
 # ---------------------------------------------------------------------------
@@ -113,6 +104,8 @@ def list_users(
 class AccountStatusUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     account_status: Literal["active", "suspended"]
+    # Optional note for the activity log, e.g. why the account was suspended.
+    reason: str | None = Field(default=None, max_length=300)
 
 
 @router.patch("/users/{user_id}/status")
@@ -131,12 +124,14 @@ def update_account_status(
         raise HTTPException(status_code=400, detail="You cannot change your own account status")
 
     supabase = get_supabase_admin()
-    found = supabase.table("users").select("id, role").eq("id", str(user_id)).execute()
+    found = supabase.table("users").select("*").eq("id", str(user_id)).execute()
     if not found.data:
         raise HTTPException(status_code=404, detail="User not found")
     if found.data[0]["role"] == "admin":
         # Stops admins from locking each other out through the app.
         raise HTTPException(status_code=403, detail="Administrator accounts cannot be suspended here")
+    if found.data[0].get("deleted_at"):
+        raise HTTPException(status_code=409, detail="This account was deleted by its owner and cannot be reactivated")
 
     result = (
         supabase.table("users")
@@ -144,6 +139,15 @@ def update_account_status(
         .eq("id", str(user_id))
         .execute()
     )
+    if found.data[0]["account_status"] != payload.account_status:
+        reason = (payload.reason or "").strip()
+        log_admin_action(
+            admin.id,
+            "user.suspended" if payload.account_status == "suspended" else "user.reactivated",
+            "user",
+            str(user_id),
+            {"reason": reason} if reason else {},
+        )
     return {"user": result.data[0]}
 
 
@@ -199,6 +203,10 @@ def review_request(request_id: UUID, admin: CurrentUser, decision: str, reason: 
         message = error.message or "Could not review this request"
         code = status.HTTP_404_NOT_FOUND if "not found" in message.lower() else status.HTTP_409_CONFLICT
         raise HTTPException(status_code=code, detail=message) from error
+    log_admin_action(
+        admin.id, f"verification.{decision}", "verification", str(request_id),
+        {"reason": reason} if reason else {},
+    )
     return {"request": result.data}
 
 
@@ -214,3 +222,7 @@ def reject_verification(
     admin: CurrentUser = Depends(require_admin),
 ):
     return review_request(request_id, admin, "rejected", payload.reason)
+
+
+# Phase 6 endpoints. Included into this router, so they inherit its admin check.
+router.include_router(admin_tools.router)

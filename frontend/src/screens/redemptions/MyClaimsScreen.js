@@ -4,7 +4,7 @@
 //   Past      -> cancelled or expired
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import Screen from '../../components/Screen';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';

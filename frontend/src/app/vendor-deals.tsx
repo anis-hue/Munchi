@@ -20,7 +20,7 @@ export default function VendorDealsRoute() {
 
   const navigation = useMemo(
     () => ({
-      navigate: (screen, screenParams) => {
+      navigate: (screen: string, screenParams?: { dealId?: string | number }) => {
         if (screen === "DealDetail" && screenParams?.dealId) {
           router.push({
             pathname: "/deal-detail",

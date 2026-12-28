@@ -1,7 +1,9 @@
 // Admin > Manage users: search and filter accounts, and suspend or
 // reactivate student/vendor accounts. Nothing is ever deleted here.
+// Tap an account to open its detail page (AdminUserDetailScreen).
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Screen from '../../components/Screen';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
@@ -35,20 +37,30 @@ function buildQuery(params) {
     .join('&');
 }
 
-function UserCard({ account, isSelf, busy, onToggleStatus }) {
+function UserCard({ account, isSelf, busy, onToggleStatus, onOpen }) {
   const isSuspended = account.account_status === 'suspended';
   // Admin accounts (including your own) can't be suspended from the app.
   const canChangeStatus = !isSelf && account.role !== 'admin';
 
   return (
     <View style={styles.card}>
-      <Text style={styles.name}>
-        {account.full_name || 'No name'}
-        {isSelf ? ' (you)' : ''}
-      </Text>
-      <Text style={styles.email}>{account.email}</Text>
+      <Pressable
+        onPress={() => onOpen(account)}
+        style={({ pressed }) => [styles.cardTop, pressed && styles.pressed]}
+        accessibilityRole="button"
+        accessibilityLabel={`Open ${account.full_name || account.email}`}
+      >
+        <View style={styles.cardText}>
+          <Text style={styles.name}>
+            {account.full_name || 'No name'}
+            {isSelf ? ' (you)' : ''}
+          </Text>
+          <Text style={styles.email}>{account.email}</Text>
+        </View>
+        <MaterialCommunityIcons name="chevron-right" size={22} color={colors.textMuted} />
+      </Pressable>
       <View style={styles.badges}>
-        <StatusBadge type="role" value={account.role} email={account.email} />
+        <StatusBadge type="role" value={account.role} verificationStatus={account.verification_status} />
         <StatusBadge type="account" value={account.account_status} />
         {account.role === 'student' ? (
           <StatusBadge type="verification" value={account.verification_status} />
@@ -66,7 +78,7 @@ function UserCard({ account, isSelf, busy, onToggleStatus }) {
   );
 }
 
-export default function AdminUsersScreen() {
+export default function AdminUsersScreen({ navigation }) {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [total, setTotal] = useState(0);
@@ -207,6 +219,7 @@ export default function AdminUsersScreen() {
               isSelf={account.id === user?.id}
               busy={busyUserId === account.id}
               onToggleStatus={handleToggleStatus}
+              onOpen={(item) => navigation.navigate('AdminUserDetail', { id: item.id })}
             />
           ))}
           {users.length < total ? (
@@ -231,6 +244,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
+  cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  cardText: { flex: 1 },
+  pressed: { opacity: 0.6 },
   name: { fontSize: 16, fontWeight: '700', color: colors.text },
   email: { fontSize: 14, color: colors.textMuted, marginTop: 2 },
   badges: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },

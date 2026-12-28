@@ -4,7 +4,7 @@
 // price in GET /deals, so the card shows whatever the server sends).
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import Screen from '../../components/Screen';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';

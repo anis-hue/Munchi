@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import {
   DarkTheme,
   DefaultTheme,
-  Slot,
+  Stack,
   ThemeProvider,
   useRouter,
   useSegments,
@@ -12,6 +12,27 @@ import { useColorScheme } from "react-native";
 
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import { colors } from "@/theme";
+
+// Screens outside the tabs that show a header (title + back arrow).
+// Their content relies on it: the shared Screen component only adds
+// safe-area space at the bottom. Every other route keeps no header,
+// exactly as with the previous <Slot />.
+const HEADER_TITLES: Record<string, string> = {
+  "deal-detail": "Deal",
+  "claim-qr": "Your claim",
+  "edit-profile": "Edit profile",
+  rewards: "Rewards & achievements",
+  "orders/index": "My orders",
+  "orders/[id]": "Order details",
+  "food-profile": "Food preferences",
+  "food-preferences": "Food preferences",
+  "student-verification": "Student verification",
+  "settings/index": "Account settings",
+  "settings/password": "Change password",
+  "settings/email": "Change email",
+  "settings/delete-account": "Delete account",
+};
 
 SplashScreen.preventAutoHideAsync();
 
@@ -25,7 +46,6 @@ function AuthGuard() {
 
     const currentRoute = segments[0];
     const isAuthRoute = currentRoute === "login" || currentRoute === "register";
-    const isTabsRoute = currentRoute === "(tabs)";
 
     if (!session && !isAuthRoute) {
       router.replace("/login");
@@ -36,7 +56,24 @@ function AuthGuard() {
 
   if (initializing) return null;
 
-  return <Slot />;
+  // A Stack (not a Slot) so screens slide in, iOS swipe-back works and the
+  // screens listed above get a header with a back arrow.
+  return (
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        headerStyle: { backgroundColor: colors.surface },
+        headerTintColor: colors.primary,
+        headerTitleStyle: { color: colors.text, fontWeight: "700" },
+        headerBackButtonDisplayMode: "minimal",
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      {Object.entries(HEADER_TITLES).map(([name, title]) => (
+        <Stack.Screen key={name} name={name} options={{ headerShown: true, title }} />
+      ))}
+    </Stack>
+  );
 }
 
 export default function RootLayout() {

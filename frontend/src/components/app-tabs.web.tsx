@@ -21,6 +21,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 export default function AppTabs() {
   return (
     <Tabs>
+      {/* @ts-expect-error "auto" is a web-only overflow value; it lets the page scroll in the browser. */}
       <TabSlot style={{ flex: 1, minHeight: 0, overflow: "auto" }} />
 
       <TabList asChild>
