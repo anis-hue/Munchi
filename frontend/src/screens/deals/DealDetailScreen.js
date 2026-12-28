@@ -6,9 +6,8 @@ import Screen from "../../components/Screen";
 import PrimaryButton from "../../components/PrimaryButton";
 import MessageBanner from "../../components/MessageBanner";
 import SlideToConfirm from "../../components/SlideToConfirm";
-import StatusBadge from "../../components/StatusBadge";
 import DealImage from "../../components/DealImage";
-import { TagPills } from "../../components/DietTags";
+import { describeDeal } from "../../lib/dealDescription";
 import { useAuth } from "../../context/AuthContext";
 import { apiRequest } from "../../lib/api";
 import { expiryLabel } from "../../lib/expiry";
@@ -118,24 +117,11 @@ export default function DealDetailScreen({ navigation, route }) {
             />
           </View>
           <View style={styles.card}>
-            <View style={styles.badges}>
-              <StatusBadge type="dealStatus" value={deal.status} />
-              {deal.student_only ? (
-                <View style={styles.studentPill}>
-                  <Text style={styles.studentPillText}>
-                    {isUnverifiedStudent
-                      ? "Student deal"
-                      : "Verified students only"}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-
             <Text style={styles.title}>{deal.title}</Text>
-            <TagPills tags={deal.tags} notHalal={deal.is_halal === false} />
             <Text style={styles.vendor}>
               {deal.vendor_name || "Campus Vendor"}
             </Text>
+            <Text style={styles.aboutText}>{describeDeal(deal)}</Text>
 
             <View style={styles.priceBox}>
               <Text style={styles.currentPrice}>
@@ -163,10 +149,6 @@ export default function DealDetailScreen({ navigation, route }) {
             <DetailRow
               label="Availability"
               value={expiryLabel(deal.expiry_date)?.text || "No end date set"}
-            />
-            <DetailRow
-              label="Audience"
-              value={deal.student_only ? "Verified USM students" : "Everyone"}
             />
             {deal.student_only && isUnverifiedStudent ? (
               <Text style={styles.verifyNudge}>
@@ -243,6 +225,12 @@ const styles = StyleSheet.create({
   verifyNudge: { fontSize: 13, color: colors.info, marginTop: spacing.sm },
   title: { fontSize: 22, fontWeight: "800", color: colors.text },
   vendor: { fontSize: 15, color: colors.textMuted, marginTop: 4 },
+  aboutText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.text,
+    marginTop: spacing.sm,
+  },
   priceBox: {
     flexDirection: "row",
     alignItems: "baseline",
