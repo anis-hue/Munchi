@@ -1,10 +1,10 @@
 // 3.2 Store Deals screen: shown after tapping a vendor pin on the map or a store name.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import Screen from '../../components/Screen';
 import FilterChips from '../../components/FilterChips';
 import MessageBanner from '../../components/MessageBanner';
-import DealCard from '../../components/discovery/DealCard';
+import DealGrid from '../../components/discovery/DealGrid';
 import { formatCategoryLabel } from '../../components/discovery/VendorPreviewCard';
 import { formatDistance, getVendorDeals } from '../../services/discoveryApi';
 import { colors, spacing } from '../../theme';
@@ -78,9 +78,13 @@ export default function VendorDealsScreen({ navigation, route }) {
   }, [fetchVendorDeals]);
 
   const distanceLabel = formatDistance(vendor?.distance_km);
+  const dealsWithVendor = useMemo(
+    () => (vendor ? deals.map((deal) => (deal.vendor ? deal : { ...deal, vendor })) : deals),
+    [deals, vendor],
+  );
 
   return (
-    <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen onRefresh={handleRefresh} refreshing={refreshing} wide>
       {navigation?.goBack ? (
         <Pressable
           onPress={() => navigation.goBack()}
@@ -117,17 +121,14 @@ export default function VendorDealsScreen({ navigation, route }) {
         </View>
       ) : (
         <View style={styles.dealsWrap}>
-          {deals.map((deal) => (
-            <DealCard
-              key={deal.id}
-              deal={deal}
-              onPressDeal={
-                navigation
-                  ? (item) => navigation.navigate('DealDetail', { dealId: item.id })
-                  : undefined
-              }
-            />
-          ))}
+          <DealGrid
+            deals={dealsWithVendor}
+            onPressDeal={
+              navigation
+                ? (item) => navigation.navigate('DealDetail', { dealId: item.id })
+                : undefined
+            }
+          />
         </View>
       )}
     </Screen>
@@ -167,5 +168,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   emptyText: { fontSize: 14, color: colors.textMuted },
-  dealsWrap: { paddingBottom: 110 },
+  dealsWrap: { marginTop: spacing.xs },
 });
