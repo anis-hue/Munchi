@@ -77,3 +77,40 @@ export function validateProfileUpdate({ fullName, phone }) {
 
   return errors;
 }
+
+// Same password rule as registration (and Supabase's minimum).
+function passwordProblem(password) {
+  if (!password || password.length < MIN_PASSWORD_LENGTH) {
+    return `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`;
+  }
+  if (!/[a-zA-Z]/.test(password) || !/[0-9]/.test(password)) {
+    return 'Password must include both letters and numbers.';
+  }
+  return null;
+}
+
+export function validatePasswordChange({ currentPassword, newPassword, confirmPassword }) {
+  const errors = {};
+  if (!currentPassword) errors.currentPassword = 'Please enter your current password.';
+  const problem = passwordProblem(newPassword);
+  if (problem) {
+    errors.newPassword = problem;
+  } else if (newPassword === currentPassword) {
+    errors.newPassword = 'The new password must be different from the current one.';
+  }
+  if (confirmPassword !== newPassword) errors.confirmPassword = 'Passwords do not match.';
+  return errors;
+}
+
+export function validateEmailChange({ newEmail, currentEmail }) {
+  const errors = {};
+  const trimmed = (newEmail || '').trim().toLowerCase();
+  if (!trimmed) {
+    errors.newEmail = 'Please enter your new email address.';
+  } else if (!EMAIL_PATTERN.test(trimmed)) {
+    errors.newEmail = 'Please enter a valid email address.';
+  } else if (trimmed === (currentEmail || '').toLowerCase()) {
+    errors.newEmail = 'This is already your email address.';
+  }
+  return errors;
+}

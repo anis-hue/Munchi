@@ -1,21 +1,30 @@
 // 3.2 Interactive Map & Vendor Location (Native iOS / Android with Google Maps).
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Circle, Marker, PROVIDER_GOOGLE } from "react-native-maps";
+import DealCard from "./DealCard";
 import VendorPreviewCard from "./VendorPreviewCard";
 import { colors, spacing } from "../../theme";
 
 export default function VendorMapView({
   vendors,
+  deals = [],
   userLocation,
   maxDistanceKm,
   onSelectVendor,
+  onPressDeal,
   initialVendorId,
 }) {
-  // Automatically select the store opened from Homepage.
-  const [selectedVendorId, setSelectedVendorId] = useState(
-    initialVendorId ? String(initialVendorId) : null,
-  );
+  const normalizedInitialId = initialVendorId ? String(initialVendorId) : null;
+  const [selectionState, setSelectionState] = useState({
+    forInitialId: normalizedInitialId,
+    vendorId: null,
+  });
+
+  const selectedVendorId =
+    selectionState.forInitialId === normalizedInitialId && selectionState.vendorId
+      ? selectionState.vendorId
+      : normalizedInitialId;
 
   // Reference to control the map camera.
   const mapRef = useRef(null);
@@ -23,7 +32,7 @@ export default function VendorMapView({
   const activeSelection = useMemo(() => {
     if (!vendors.length) return null;
     if (selectedVendorId) {
-      const found = vendors.find((v) => v.id === selectedVendorId);
+      const found = vendors.find((v) => String(v.id) === selectedVendorId);
       if (found) return found;
     }
     return vendors[0];
@@ -78,7 +87,7 @@ export default function VendorMapView({
               }}
               radius={maxDistanceKm * 1000}
               strokeColor={colors.primary}
-              fillColor="rgba(234, 88, 12, 0.1)"
+              fillColor="rgba(185, 54, 43, 0.1)"
               strokeWidth={1.5}
             />
           ) : null}
@@ -97,7 +106,12 @@ export default function VendorMapView({
                 pinColor={
                   activeSelection?.id === vendor.id ? colors.primary : "#2563EB"
                 }
-                onPress={() => setSelectedVendorId(vendor.id)}
+                onPress={() =>
+                  setSelectionState({
+                    forInitialId: normalizedInitialId,
+                    vendorId: String(vendor.id),
+                  })
+                }
               />
             ))}
         </MapView>
@@ -107,6 +121,36 @@ export default function VendorMapView({
         vendor={activeSelection}
         onSelectVendor={onSelectVendor}
       />
+
+      {activeSelection ? (
+        <View style={styles.storeDealsSection}>
+          <Text style={styles.storeDealsHeading}>
+            Deals at {activeSelection.name?.trim()} (
+            {
+              deals.filter(
+                (d) =>
+                  String(d.vendor_id || d.vendor?.id || "") ===
+                  String(activeSelection.id),
+              ).length
+            }
+            )
+          </Text>
+          {deals
+            .filter(
+              (d) =>
+                String(d.vendor_id || d.vendor?.id || "") ===
+                String(activeSelection.id),
+            )
+            .map((deal) => (
+              <DealCard
+                key={deal.id}
+                deal={deal}
+                onPressDeal={onPressDeal}
+                onPressVendor={onSelectVendor}
+              />
+            ))}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -114,7 +158,7 @@ export default function VendorMapView({
 const styles = StyleSheet.create({
   wrapper: { marginBottom: spacing.md },
   mapContainer: {
-    height: 360,
+    height: 320,
     borderRadius: 16,
     overflow: "hidden",
     borderWidth: 1,
@@ -122,4 +166,11 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   nativeMap: { flex: 1 },
+  storeDealsSection: { marginTop: spacing.md },
+  storeDealsHeading: {
+    fontSize: 15,
+    fontWeight: "800",
+    color: colors.text,
+    marginBottom: spacing.sm,
+  },
 });

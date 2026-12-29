@@ -11,6 +11,7 @@ if BACKEND_DIR not in sys.path:
 
 from core.supabase_admin import get_supabase_admin
 from dependencies.auth import CurrentUser, get_current_user
+from routers.deals import apply_viewer_pricing
 
 router = APIRouter()
 
@@ -23,11 +24,6 @@ VALID_SORT_OPTIONS = {
     "expiry_asc",
     "newest",
 }
-
-
-def _sees_student_deals(user: CurrentUser) -> bool:
-    """Same rule as the deals list: only verified students and admins."""
-    return user.role == "admin" or user.is_verified_student
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -232,13 +228,13 @@ def discover_deals(
         query = query.eq("vendor_id", vendor_id)
     if student_only is not None:
         query = query.eq("student_only", student_only)
-    if not _sees_student_deals(user):
+    if user.role == "vendor":
         query = query.eq("student_only", False)
     if not include_out_of_stock:
         query = query.gt("stock_quantity", 0)
 
     response = query.execute()
-    rows = response.data or []
+    rows = apply_viewer_pricing(response.data or [], user)
     if max_price is not None:
         rows = [r for r in rows if float(r["current_price"]) <= max_price]
     if min_discount_pct is not None:
@@ -312,17 +308,17 @@ def discover_vendors(
     vendors_resp = supabase.table("vendors").select("*").eq("is_active", True).execute()
     deals_resp = (
         supabase.table("deals")
-        .select("vendor_id, current_price, discount_pct")
+        .select("vendor_id, original_price, current_price, discount_pct, student_only")
         .eq("status", "active")
         .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
         .gt("stock_quantity", 0)
     )
-    if not _sees_student_deals(user):
+    if user.role == "vendor":
         deals_resp = deals_resp.eq("student_only", False)
     deals_resp = deals_resp.execute()
 
     vendor_stats: dict[str, dict[str, Any]] = {}
-    for deal in (deals_resp.data or []):
+    for deal in apply_viewer_pricing(deals_resp.data or [], user):
         vid = deal.get("vendor_id")
         if not vid:
             continue
@@ -438,12 +434,12 @@ def get_vendor_deals(
     if not include_out_of_stock:
         deals_query = deals_query.gt("stock_quantity", 0)
 
-    if not _sees_student_deals(user):
+    if user.role == "vendor":
         deals_query = deals_query.eq("student_only", False)
     deals_resp = deals_query.execute()
     deals = [
         {**deal, "distance_km": vendor["distance_km"]}
-        for deal in (deals_resp.data or [])
+        for deal in apply_viewer_pricing(deals_resp.data or [], user)
     ]
     sorted_deals = _sort_deals(deals, sort_by, has_coordinates)
 
@@ -466,7 +462,7 @@ def list_discovery_categories(user: CurrentUser = Depends(get_current_user)):
         .or_(f"expiry_date.is.null,expiry_date.gte.{today}")
         .gt("stock_quantity", 0)
     )
-    if not _sees_student_deals(user):
+    if user.role == "vendor":
         deals_query = deals_query.eq("student_only", False)
     deals_resp = deals_query.execute()
     vendors_resp = supabase.table("vendors").select("category").eq("is_active", True).execute()

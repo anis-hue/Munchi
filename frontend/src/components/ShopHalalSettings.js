@@ -3,7 +3,7 @@
 // shop (the default) change with it, so no product needs tagging.
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Switch, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router';
 import MessageBanner from './MessageBanner';
 import { apiRequest } from '../lib/api';
 import { colors, spacing } from '../theme';

@@ -9,6 +9,7 @@ export default function ClaimQRRoute() {
   const params = useLocalSearchParams<{
     claim?: string;
     dealTitle?: string;
+    vendorName?: string;
   }>();
 
   // Get router functions to navigate between pages.
@@ -29,6 +30,7 @@ export default function ClaimQRRoute() {
     params: {
       claim,
       dealTitle: params.dealTitle,
+      vendorName: params.vendorName || null,
     },
   };
 

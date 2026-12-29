@@ -117,7 +117,7 @@ const styles = StyleSheet.create({
   track: {
     height: THUMB + 8,
     borderRadius: (THUMB + 8) / 2,
-    backgroundColor: '#FFEDD5',
+    backgroundColor: '#F8E1DE',
     borderWidth: 1,
     borderColor: colors.primary,
     justifyContent: 'center',

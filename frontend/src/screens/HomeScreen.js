@@ -39,7 +39,7 @@ export default function HomeScreen({ navigation }) {
       {profile ? (
         <View style={styles.card}>
           <Text style={styles.greeting}>Welcome, {profile.full_name || 'there'}!</Text>
-          <StatusBadge type="role" value={profile.role} />
+          <StatusBadge type="role" value={profile.role} verificationStatus={profile.verification_status} />
         </View>
       ) : null}
 

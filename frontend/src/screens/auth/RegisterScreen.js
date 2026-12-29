@@ -166,7 +166,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     padding: spacing.md,
   },
-  roleOptionSelected: { borderColor: colors.primary, backgroundColor: '#FFEDD5' },
+  roleOptionSelected: { borderColor: colors.primary, backgroundColor: '#F8E1DE' },
   roleLabel: { fontSize: 16, fontWeight: '700', color: colors.text },
   roleLabelSelected: { color: colors.primaryDark },
   roleHint: { fontSize: 13, color: colors.textMuted, marginTop: 2 },

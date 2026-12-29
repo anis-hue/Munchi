@@ -4,6 +4,8 @@
 //   session      - the Supabase login session (null when logged out)
 //   profile      - the user's row from the "profiles" table (role, status...)
 //   signUp / signIn / signOut / refreshProfile / updateProfile
+//   changePassword / changeEmail / signOutEverywhere   (Supabase Auth)
+//   uploadAvatar / removeAvatar / deleteAccount        (backend)
 //
 // Supabase Auth checks passwords and issues the session; the profile is
 // loaded from our FastAPI backend (GET /users/me).
@@ -137,6 +139,52 @@ export function AuthProvider({ children }) {
     return data.profile;
   }, []);
 
+  // Change password: first prove the current password by logging in with it,
+  // so someone holding an unlocked phone cannot take over the account.
+  const changePassword = useCallback(async ({ currentPassword, newPassword }) => {
+    const email = session?.user?.email;
+    const { error: checkError } = await supabase.auth.signInWithPassword({ email, password: currentPassword });
+    if (checkError) {
+      throw new Error(
+        checkError.code === 'invalid_credentials' ? 'Your current password is incorrect.' : friendlyAuthError(checkError)
+      );
+    }
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) {
+      if (error.code === 'same_password') throw new Error('The new password must be different from the current one.');
+      throw new Error(friendlyAuthError(error));
+    }
+  }, [session]);
+
+  // Change email: Supabase emails a confirmation link; the email only changes
+  // after it is confirmed (a database trigger then updates the profile).
+  const changeEmail = useCallback(async (newEmail) => {
+    const { error } = await supabase.auth.updateUser({ email: newEmail.trim().toLowerCase() });
+    if (error) throw new Error(friendlyAuthError(error));
+  }, []);
+
+  // Log out on every phone and browser, not just this one.
+  const signOutEverywhere = useCallback(async () => {
+    const { error } = await supabase.auth.signOut({ scope: 'global' });
+    if (error) await supabase.auth.signOut({ scope: 'local' });
+  }, []);
+
+  const uploadAvatar = useCallback(async (imageBase64) => {
+    const data = await apiRequest('/users/me/avatar', { method: 'POST', body: { image_base64: imageBase64 } });
+    setProfile(data.profile);
+  }, []);
+
+  const removeAvatar = useCallback(async () => {
+    const data = await apiRequest('/users/me/avatar', { method: 'DELETE' });
+    setProfile(data.profile);
+  }, []);
+
+  // Delete the account on the server, then forget the session on this device.
+  const deleteAccount = useCallback(async () => {
+    await apiRequest('/users/me', { method: 'DELETE', body: { confirm: 'DELETE' } });
+    await supabase.auth.signOut({ scope: 'local' });
+  }, []);
+
   const value = useMemo(
     () => ({
       session,
@@ -151,6 +199,12 @@ export function AuthProvider({ children }) {
       signOut,
       refreshProfile,
       updateProfile,
+      changePassword,
+      changeEmail,
+      signOutEverywhere,
+      uploadAvatar,
+      removeAvatar,
+      deleteAccount,
     }),
     [
       session,
@@ -163,6 +217,12 @@ export function AuthProvider({ children }) {
       signOut,
       refreshProfile,
       updateProfile,
+      changePassword,
+      changeEmail,
+      signOutEverywhere,
+      uploadAvatar,
+      removeAvatar,
+      deleteAccount,
     ]
   );
 

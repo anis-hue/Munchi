@@ -20,6 +20,42 @@ router = APIRouter()
 
 USM_STUDENT_DOMAIN = "@student.usm.my"
 
+# Email domain -> university. Only USM verification is offered today.
+UNIVERSITIES = {"student.usm.my": "Universiti Sains Malaysia (USM)"}
+
+
+def university_for(email: str | None) -> str | None:
+    domain = (email or "").lower().rsplit("@", 1)[-1]
+    return UNIVERSITIES.get(domain)
+
+
+def get_approved_request(user_id: str) -> dict | None:
+    """The request an administrator approved (date and verified email)."""
+    result = (
+        get_supabase_admin()
+        .table("student_verifications")
+        .select("usm_email, reviewed_at")
+        .eq("user_id", user_id)
+        .eq("status", "approved")
+        .order("reviewed_at", desc=True)
+        .limit(1)
+        .execute()
+    )
+    return result.data[0] if result.data else None
+
+
+def count_student_deals() -> int:
+    """Active student-only deals that verification unlocks."""
+    result = (
+        get_supabase_admin()
+        .table("deals")
+        .select("id", count="exact", head=True)
+        .eq("student_only", True)
+        .eq("status", "active")
+        .execute()
+    )
+    return result.count or 0
+
 
 def why_cannot_request(user: CurrentUser) -> str | None:
     """Return the reason this user can't submit a request, or None if they can."""
@@ -59,12 +95,18 @@ def get_latest_request(user_id: str) -> dict | None:
 def get_my_verification(current_user: CurrentUser = Depends(get_current_user)):
     """Everything the verification screen needs, in one call."""
     reason = why_cannot_request(current_user)
+    verification_status = current_user.profile["verification_status"]
+    approved = get_approved_request(current_user.id) if verification_status == "approved" else None
     return {
-        "verification_status": current_user.profile["verification_status"],
+        "verification_status": verification_status,
         "email": current_user.email,
         "can_request": reason is None,
         "reason": reason,
         "latest_request": get_latest_request(current_user.id),
+        # Shown on the profile. All of it comes from the verification records.
+        "university": university_for(approved["usm_email"] if approved else current_user.email),
+        "verified_at": approved["reviewed_at"] if approved else None,
+        "student_deals_available": count_student_deals(),
     }
 
 

@@ -8,6 +8,7 @@ import {
   Modal,
 } from "react-native";
 import { useState } from "react";
+import { API_BASE_URL } from "../../lib/api";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Rect, Path } from "react-native-svg";
 
@@ -98,7 +99,7 @@ export default function RecipeScreen() {
     setRecipe(null);
 
     try {
-      const response = await fetch("http://127.0.0.1:8000/generate-recipe", {
+      const response = await fetch(`${API_BASE_URL}/generate-recipe`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -149,7 +150,7 @@ export default function RecipeScreen() {
         .map((item) => item.trim())
         .filter((item) => item.length > 0);
 
-      const response = await fetch("http://127.0.0.1:8000/adapt-recipe", {
+      const response = await fetch(`${API_BASE_URL}/adapt-recipe`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -9,11 +9,12 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import FilterChips from "../../components/FilterChips";
 import MessageBanner from "../../components/MessageBanner";
-import DealCard from "../../components/discovery/DealCard";
+import DealGridCard from "../../components/discovery/DealGridCard";
 import VendorMapView from "../../components/discovery/VendorMapView";
 import { formatCategoryLabel } from "../../components/discovery/VendorPreviewCard";
 import {
@@ -26,6 +27,10 @@ import {
   detectUserLocation,
 } from "../../services/locationService";
 import { colors, spacing } from "../../theme";
+import { isHalalDeal } from "../../lib/preferences";
+
+// Special tab, shown next to "All": lists only halal deals. It is not a real category.
+const HALAL_TAB = "__halal__";
 
 const DISTANCE_OPTIONS = [
   { value: null, label: "Any distance" },
@@ -42,16 +47,50 @@ const SORT_OPTIONS = [
   { value: "expiry_asc", label: "Expiring soon" },
 ];
 
+// Quick filter pills shown next to the results count (list view).
+const QUICK_FILTERS = [
+  { key: "halal", label: "Halal" },
+  { key: "under5", label: "Under RM5" },
+  { key: "veg", label: "Vegetarian" },
+];
+
+function matchesQuickFilters(deal, filters) {
+  if (filters.halal && !isHalalDeal(deal)) return false;
+  if (filters.under5 && !(Number(deal.current_price) < 5)) return false;
+  if (filters.veg && !(deal.tags || []).includes("veg")) return false;
+  return true;
+}
+
 export default function DiscoverDealsScreen({
   navigation,
   initialView,
   initialVendorId,
 }) {
   // Open the requested view from Homepage, or default to List.
-  const [viewMode, setViewMode] = useState(
-    initialView === "map" ? "map" : "list",
+  const currentInitialKey = `${initialView || ""}:${initialVendorId || ""}`;
+  const [viewState, setViewState] = useState({
+    forInitialKey: currentInitialKey,
+    mode: initialView === "map" ? "map" : "list",
+  });
+  const viewMode =
+    viewState.forInitialKey === currentInitialKey
+      ? viewState.mode
+      : initialView === "map"
+        ? "map"
+        : "list";
+  const setViewMode = useCallback(
+    (mode) => setViewState({ forInitialKey: currentInitialKey, mode }),
+    [currentInitialKey],
   );
   const [showFilters, setShowFilters] = useState(false);
+
+  // Grid layout for the list view: 1 column on phones, 2 on tablets, 3 on wide screens.
+  const { width: windowWidth } = useWindowDimensions();
+  const gridColumns = windowWidth >= 960 ? 3 : windowWidth >= 600 ? 2 : 1;
+  const contentWidth = Math.min(windowWidth, 1080) - spacing.md * 2;
+  const gridCardWidth = Math.floor(
+    (contentWidth - spacing.md * (gridColumns - 1)) / gridColumns,
+  );
 
   const [userLocation, setUserLocation] = useState(null);
   const [locationLoading, setLocationLoading] = useState(true);
@@ -122,7 +161,11 @@ export default function DiscoverDealsScreen({
         ...gpsParams,
         max_distance_km: effectiveMaxDist,
         q: debouncedSearch || undefined,
-        category: selectedCategory || undefined,
+        // The Halal tab is not a category, so it is not sent to the server.
+        category:
+          selectedCategory && selectedCategory !== HALAL_TAB
+            ? selectedCategory
+            : undefined,
         sort_by: sortBy,
       }),
       discoverVendors({
@@ -167,6 +210,7 @@ export default function DiscoverDealsScreen({
   const categoryOptions = useMemo(
     () => [
       { value: null, label: "All" },
+      { value: HALAL_TAB, label: "Halal" },
       ...categories.map((cat) => ({
         value: cat,
         label: formatCategoryLabel(cat),
@@ -175,20 +219,39 @@ export default function DiscoverDealsScreen({
     [categories],
   );
 
+  const [quickFilters, setQuickFilters] = useState({
+    halal: false,
+    under5: false,
+    veg: false,
+  });
+  const toggleQuickFilter = useCallback(
+    (key) => setQuickFilters((prev) => ({ ...prev, [key]: !prev[key] })),
+    [],
+  );
+
+  // Deals after the quick filters (Halal, Under RM5, Vegetarian).
+  const visibleDeals = useMemo(
+    () =>
+      deals.filter(
+        (deal) =>
+          matchesQuickFilters(deal, quickFilters) &&
+          (selectedCategory !== HALAL_TAB || isHalalDeal(deal)),
+      ),
+    [deals, quickFilters, selectedCategory],
+  );
+
+  // Counts every active filter, including sort, distance and quick pills.
   const activeFilterCount = useMemo(() => {
-    return sortBy !== "distance" ? 1 : 0;
-  }, [sortBy]);
+    const quickCount = QUICK_FILTERS.filter((f) => quickFilters[f.key]).length;
+    return (
+      (sortBy !== "distance" ? 1 : 0) + (maxDistanceKm ? 1 : 0) + quickCount
+    );
+  }, [sortBy, maxDistanceKm, quickFilters]);
 
   const handleOpenDeal = useCallback(
     (deal) => {
-      console.log("DEBUG - Clicked deal:", deal?.id, deal?.title);
       if (!deal?.id) return;
-
-      console.log("DEBUG - Navigating to DealDetail");
-
       navigation.navigate("DealDetail", { dealId: deal.id });
-
-      console.log("DEBUG - Navigation command sent");
     },
     [navigation],
   );
@@ -355,22 +418,45 @@ export default function DiscoverDealsScreen({
           </Pressable>
         </View>
 
-        {/* Category & Distance filter rows */}
-        <FilterChips
-          options={categoryOptions}
-          value={selectedCategory}
-          onChange={setSelectedCategory}
-        />
-        <FilterChips
-          options={DISTANCE_OPTIONS}
-          value={maxDistanceKm}
-          onChange={(val) => {
-            if (val !== null && !userLocation) {
-              setUserLocation(DEFAULT_CAMPUS_LOCATION);
-            }
-            setMaxDistanceKm(val);
-          }}
-        />
+        {/* Category underline tabs: scroll sideways, active tab gets an orange underline */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.tabBar}
+          contentContainerStyle={styles.tabRow}
+          accessibilityRole="tablist"
+        >
+          {categoryOptions.map((option) => {
+            const selected = option.value === selectedCategory;
+            return (
+              <Pressable
+                key={String(option.value)}
+                onPress={() => setSelectedCategory(option.value)}
+                style={[styles.tab, selected && styles.tabActive]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+              >
+                <Text style={[styles.tabText, selected && styles.tabTextActive]}>
+                  {option.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+
+        {/* Distance filter is only useful on the map, so it hides in list view */}
+        {viewMode === "map" ? (
+          <FilterChips
+            options={DISTANCE_OPTIONS}
+            value={maxDistanceKm}
+            onChange={(val) => {
+              if (val !== null && !userLocation) {
+                setUserLocation(DEFAULT_CAMPUS_LOCATION);
+              }
+              setMaxDistanceKm(val);
+            }}
+          />
+        ) : null}
 
         {/* Expandable Sort panel */}
         {showFilters && viewMode === "list" ? (
@@ -395,32 +481,61 @@ export default function DiscoverDealsScreen({
         ) : viewMode === "map" ? (
           <VendorMapView
             vendors={vendors}
+            deals={visibleDeals}
             userLocation={userLocation}
             maxDistanceKm={maxDistanceKm}
             onSelectVendor={handleOpenVendor}
+            onPressDeal={handleOpenDeal}
             initialVendorId={initialVendorId}
           />
-        ) : deals.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyTitle}>No matching deals nearby</Text>
-            <Text style={styles.emptyText}>
-              Try clearing your search or widening your distance filter.
-            </Text>
-          </View>
         ) : (
           <>
-            <Text style={styles.resultsCount}>
-              {deals.length} deal{deals.length === 1 ? "" : "s"} nearby
-              {maxDistanceKm ? ` within ${maxDistanceKm} km` : ""}
-            </Text>
-            {deals.map((deal) => (
-              <DealCard
-                key={deal.id}
-                deal={deal}
-                onPressDeal={handleOpenDeal}
-                onPressVendor={handleOpenVendor}
-              />
-            ))}
+            <View style={styles.resultsRow}>
+              <Text style={[styles.resultsCount, styles.resultsCountInline]}>
+                {visibleDeals.length} deal{visibleDeals.length === 1 ? "" : "s"} nearby
+                {maxDistanceKm ? ` within ${maxDistanceKm} km` : ""}
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.pillScroll}
+                contentContainerStyle={styles.pillRow}
+              >
+                {QUICK_FILTERS.map((filter) => {
+                  const active = Boolean(quickFilters[filter.key]);
+                  return (
+                    <Pressable
+                      key={filter.key}
+                      onPress={() => toggleQuickFilter(filter.key)}
+                      style={[styles.pill, active && styles.pillActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: active }}
+                    >
+                      <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                        {filter.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
+            {visibleDeals.length === 0 ? (
+              <View style={styles.emptyCard}>
+                <Text style={styles.emptyTitle}>No matching deals nearby</Text>
+                <Text style={styles.emptyText}>
+                  Try clearing your search, turning off a filter, or widening your distance filter.
+                </Text>
+              </View>
+            ) : (
+            <View style={styles.grid}>
+              {visibleDeals.map((deal) => (
+                <View key={deal.id} style={{ width: gridCardWidth }}>
+                  <DealGridCard deal={deal} onPressDeal={handleOpenDeal} />
+                </View>
+              ))}
+            </View>
+            )}
           </>
         )}
       </ScrollView>
@@ -433,10 +548,53 @@ const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
     padding: spacing.md,
+    paddingBottom: 120,
     width: "100%",
-    maxWidth: 720,
+    maxWidth: 1080,
     alignSelf: "center",
   },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.md,
+  },
+  tabBar: {
+    flexGrow: 0,
+    flexShrink: 0,
+    marginBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  tabRow: { gap: spacing.xs },
+  tab: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderBottomWidth: 3,
+    borderBottomColor: "transparent",
+  },
+  tabActive: { borderBottomColor: colors.primary },
+  tabText: { fontSize: 14, fontWeight: "600", color: colors.textMuted },
+  tabTextActive: { color: colors.primaryDark, fontWeight: "800" },
+  resultsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  resultsCountInline: { marginBottom: 0, flexShrink: 0 },
+  pillScroll: { flex: 1, minWidth: 0, flexGrow: 0 },
+  pillRow: { gap: spacing.xs, alignItems: "center" },
+  pill: {
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  pillActive: { borderColor: colors.primary, backgroundColor: "#F8E1DE" },
+  pillText: { fontSize: 12, fontWeight: "700", color: colors.textMuted },
+  pillTextActive: { color: colors.primaryDark },
   topBar: {
     flexDirection: "row",
     alignItems: "center",
@@ -487,7 +645,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFEDD5",
+    backgroundColor: "#F8E1DE",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -533,7 +691,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   filterToggleActive: {
-    backgroundColor: "#FFEDD5",
+    backgroundColor: "#F8E1DE",
     borderColor: colors.primary,
   },
   filterToggleText: { fontSize: 13, fontWeight: "700", color: colors.text },

@@ -2,7 +2,7 @@
 // requests. Rejecting requires a reason, which the student will see.
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import Screen from '../../components/Screen';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';

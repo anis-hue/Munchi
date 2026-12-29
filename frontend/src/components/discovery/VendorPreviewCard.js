@@ -95,7 +95,7 @@ const styles = StyleSheet.create({
   previewName: { fontSize: 18, fontWeight: '800', color: colors.text },
   previewMeta: { fontSize: 13, color: colors.textMuted, marginTop: 2 },
   countBadge: {
-    backgroundColor: '#FFEDD5',
+    backgroundColor: '#F8E1DE',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
