@@ -74,7 +74,7 @@ export default function OrderDetailScreen({ navigation, orderId }) {
   }
 
   // Timeline steps that actually happened, from the claim's own timestamps.
-  const steps = [{ icon: 'cart-check', label: 'Order claimed', time: formatOrderDate(order.ordered_at), tint: tints.blue }];
+  const steps = [{ icon: 'cart-check', label: 'Order claimed', time: formatOrderDate(order.ordered_at), tint: tints.sand }];
   if (order.status === 'completed') {
     steps.push({ icon: 'check-decagram', label: 'Collected at the counter', time: formatOrderDate(order.completed_at), tint: tints.green });
   } else if (order.status === 'cancelled') {
@@ -103,7 +103,7 @@ export default function OrderDetailScreen({ navigation, orderId }) {
           <Image source={{ uri: order.image_url }} style={styles.heroImage} />
         ) : (
           <View style={[styles.heroImage, styles.heroPlaceholder]}>
-            <MaterialCommunityIcons name="food-outline" size={48} color={tints.orange.fg} />
+            <MaterialCommunityIcons name="food-outline" size={48} color={tints.brand.fg} />
           </View>
         )}
         <View style={styles.heroBody}>
@@ -120,7 +120,7 @@ export default function OrderDetailScreen({ navigation, orderId }) {
         <PrimaryButton title="Show QR code to collect" onPress={showQr} />
       ) : null}
 
-      <SectionCard title="Price" icon="cash-multiple" tint={tints.orange} style={styles.section}>
+      <SectionCard title="Price" icon="cash-multiple" tint={tints.brand} style={styles.section}>
         <PriceRow label="Original price" value={formatRM(order.original_price)} />
         <PriceRow label="Munchi discount" value={`- ${formatRM(order.saving)}`} color={tints.green.fg} />
         <View style={styles.divider} />
@@ -135,15 +135,15 @@ export default function OrderDetailScreen({ navigation, orderId }) {
               <Text style={[styles.highlightValue, { color: tints.green.fg }]}>{formatRM(order.saving)}</Text>
               <Text style={styles.highlightLabel}>You saved</Text>
             </View>
-            <View style={[styles.highlight, { backgroundColor: tints.purple.bg }]}>
-              <Text style={[styles.highlightValue, { color: tints.purple.fg }]}>+{order.points_earned}</Text>
+            <View style={[styles.highlight, { backgroundColor: tints.rose.bg }]}>
+              <Text style={[styles.highlightValue, { color: tints.rose.fg }]}>+{order.points_earned}</Text>
               <Text style={styles.highlightLabel}>Points earned</Text>
             </View>
           </View>
         ) : null}
       </SectionCard>
 
-      <SectionCard title="Order timeline" icon="timeline-clock-outline" tint={tints.blue}>
+      <SectionCard title="Order timeline" icon="timeline-clock-outline" tint={tints.sand}>
         {steps.map((step, index) => (
           <TimelineStep key={step.label} {...step} last={index === steps.length - 1} />
         ))}
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   heroImage: { width: '100%', height: 170 },
-  heroPlaceholder: { backgroundColor: tints.orange.bg, alignItems: 'center', justifyContent: 'center' },
+  heroPlaceholder: { backgroundColor: tints.brand.bg, alignItems: 'center', justifyContent: 'center' },
   heroBody: { padding: spacing.md, gap: 6 },
   title: { fontSize: 20, fontWeight: '800', color: colors.text },
   shopRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },

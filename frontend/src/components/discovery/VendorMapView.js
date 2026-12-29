@@ -87,7 +87,7 @@ export default function VendorMapView({
               }}
               radius={maxDistanceKm * 1000}
               strokeColor={colors.primary}
-              fillColor="rgba(234, 88, 12, 0.1)"
+              fillColor="rgba(185, 54, 43, 0.1)"
               strokeWidth={1.5}
             />
           ) : null}
@@ -104,7 +104,7 @@ export default function VendorMapView({
                 title={vendor.name?.trim()}
                 description={`${vendor.active_deals_count} active deal(s)`}
                 pinColor={
-                  activeSelection?.id === vendor.id ? colors.primary : "#2563EB"
+                  activeSelection?.id === vendor.id ? colors.primary : colors.textMuted
                 }
                 onPress={() =>
                   setSelectionState({

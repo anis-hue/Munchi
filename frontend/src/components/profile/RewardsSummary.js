@@ -71,7 +71,7 @@ export default function RewardsSummary({ data, onSeeAll }) {
 const styles = StyleSheet.create({
   seeAll: { color: colors.primary, fontWeight: '700', fontSize: 14 },
   levelBox: {
-    backgroundColor: tints.orange.bg,
+    backgroundColor: tints.brand.bg,
     borderRadius: radius.md + 2,
     padding: spacing.md,
     gap: spacing.sm,

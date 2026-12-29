@@ -1,5 +1,5 @@
-// Admin Dashboard: what needs attention, key numbers for a chosen period,
-// a chart of completed orders, and links to every admin tool.
+// Admin tab 1, Dashboard: platform totals, what needs attention, and charts
+// for a chosen period. Users, vendors and deals have their own tabs.
 // All numbers come from GET /admin/overview (real Supabase rows); the
 // backend answers it only to administrators.
 import { useCallback, useRef, useState } from 'react';
@@ -14,10 +14,13 @@ import SectionCard from '../../components/profile/SectionCard';
 import MenuRow from '../../components/profile/MenuRow';
 import StatCard, { StatGrid } from '../../components/profile/StatCard';
 import BarChart from '../../components/charts/BarChart';
+import BreakdownBars from '../../components/charts/BreakdownBars';
+import PageHeader from '../../components/layout/PageHeader';
+import { Columns, useWide } from '../../components/layout/Responsive';
 import { useApiData } from '../../lib/useApiData';
 import { formatRM } from '../../lib/useImpact';
-import { RANGE_OPTIONS, toBars } from '../../lib/reports';
-import { colors, radius, spacing, tints } from '../../theme';
+import { DEAL_STATUS_ITEMS, RANGE_OPTIONS, ROLE_ITEMS, toBars, withValues } from '../../lib/reports';
+import { colors, radius, shadow, spacing, tints } from '../../theme';
 
 function AttentionCard({ icon, count, label, tint, onPress }) {
   const active = count > 0;
@@ -62,15 +65,33 @@ export default function AdminDashboardScreen({ navigation }) {
     setRefreshing(false);
   }
 
+  const wide = useWide();
+  const perBar = data?.range.bucket === 'week' ? 'Per week' : 'Per day';
   const rangeLabel = RANGE_OPTIONS.find((option) => option.value === days)?.label.toLowerCase();
 
   return (
-    <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={['top', 'bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+      <PageHeader title="Dashboard" subtitle="The whole Munchi platform at a glance" />
       <MessageBanner type="error" message={error} />
       {error && !data ? <PrimaryButton title="Try again" variant="secondary" onPress={reload} /> : null}
+      {loading && !data ? <ActivityIndicator size="large" color={colors.primary} style={styles.loader} /> : null}
 
       {data ? (
         <>
+          <View style={styles.hero}>
+            {[
+              { label: 'Registered users', value: data.users.total },
+              { label: 'Vendor shops', value: data.vendors.total },
+              { label: 'Active deals', value: data.deals.counts.active },
+              { label: 'Transactions', value: data.orders.transactions_total },
+            ].map((figure) => (
+              <View key={figure.label} style={styles.heroItem}>
+                <Text style={styles.heroValue}>{figure.value}</Text>
+                <Text style={styles.heroLabel}>{figure.label}</Text>
+              </View>
+            ))}
+          </View>
+
           <Text style={styles.heading}>Needs attention</Text>
           <View style={styles.attentionRow}>
             <AttentionCard
@@ -84,8 +105,8 @@ export default function AdminDashboardScreen({ navigation }) {
               icon="storefront-outline"
               count={data.vendors.counts.pending}
               label="Shops to approve"
-              tint={tints.orange}
-              onPress={() => navigation.navigate('AdminVendors')}
+              tint={tints.brand}
+              onPress={() => navigation.navigate('AdminShopRequests')}
             />
             <AttentionCard
               icon="account-cancel-outline"
@@ -95,83 +116,58 @@ export default function AdminDashboardScreen({ navigation }) {
               onPress={() => navigation.navigate('AdminUsers')}
             />
           </View>
-        </>
-      ) : null}
 
-      <FilterChips options={RANGE_OPTIONS} value={days} onChange={setDays} />
+          <FilterChips options={RANGE_OPTIONS} value={days} onChange={setDays} />
 
-      {loading && !data ? <ActivityIndicator size="large" color={colors.primary} style={styles.loader} /> : null}
-
-      {data ? (
-        <>
-          <SectionCard title="At a glance" subtitle={`In the ${rangeLabel}`} icon="view-dashboard-outline">
-            <StatGrid>
-              <StatCard
-                icon="account-plus-outline"
-                value={data.users.new_in_range}
-                label="New accounts"
-                hint={`${data.users.total} in total`}
-                tint={tints.blue}
-              />
+          <SectionCard title="Platform activity" subtitle={`In the ${rangeLabel}`} icon="view-dashboard-outline">
+            <StatGrid four={wide}>
+              <StatCard icon="account-plus-outline" value={data.users.new_in_range} label="New accounts" tint={tints.sand} />
               <StatCard icon="food-variant" value={data.orders.meals_rescued} label="Meals rescued" tint={tints.green} />
               <StatCard
                 icon="piggy-bank-outline"
                 value={formatRM(data.orders.money_saved)}
-                label="Saved by students"
-                tint={tints.purple}
+                label="Saved by customers"
+                tint={tints.rose}
               />
-              <StatCard
-                icon="cash-multiple"
-                value={formatRM(data.orders.revenue)}
-                label="Paid to vendors"
-                tint={tints.orange}
-              />
+              <StatCard icon="cash-multiple" value={formatRM(data.orders.revenue)} label="Paid to vendors" tint={tints.brand} />
             </StatGrid>
           </SectionCard>
 
-          <SectionCard
-            title="Completed orders"
-            subtitle={data.range.bucket === 'week' ? 'Per week · tap a bar' : 'Per day · tap a bar'}
-            icon="chart-bar"
-            tint={tints.green}
-          >
-            <BarChart
-              data={toBars(data.series.completed_orders, data.range.bucket)}
-              formatValue={(value) => `${value} ${value === 1 ? 'order' : 'orders'}`}
-              emptyText="No orders were completed in this period."
-            />
-          </SectionCard>
+          <Columns>
+            <SectionCard title="Completed orders" subtitle={`${perBar} · tap a bar`} icon="chart-bar" tint={tints.green}>
+              <BarChart
+                data={toBars(data.series.completed_orders, data.range.bucket)}
+                formatValue={(value) => `${value} ${value === 1 ? 'order' : 'orders'}`}
+                emptyText="No orders were completed in this period."
+              />
+            </SectionCard>
+            <SectionCard title="New accounts" subtitle={`${perBar} · tap a bar`} icon="account-plus-outline" tint={tints.sand}>
+              <BarChart
+                data={toBars(data.series.signups, data.range.bucket)}
+                formatValue={(value) => `${value} new ${value === 1 ? 'account' : 'accounts'}`}
+                emptyText="No new accounts in this period."
+              />
+            </SectionCard>
+          </Columns>
+
+          <Columns>
+            <SectionCard title="Users by role" icon="account-group-outline" tint={tints.sand}>
+              <BreakdownBars items={withValues(ROLE_ITEMS, data.users.by_role)} />
+            </SectionCard>
+            <SectionCard title="Deals by status" subtitle={`${data.deals.total} in total`} icon="tag-multiple-outline">
+              <BreakdownBars items={withValues(DEAL_STATUS_ITEMS, data.deals.counts)} />
+            </SectionCard>
+          </Columns>
         </>
       ) : null}
 
-      <SectionCard title="Admin tools" icon="tools" tint={tints.grey}>
+      <SectionCard title="More detail" icon="chart-box-outline" tint={tints.grey}>
         <MenuRow
           icon="chart-box-outline"
           tint={tints.green}
           label="Reports & analytics"
           subtitle="Users, orders, shops and verification in detail"
           onPress={() => navigation.navigate('AdminReports')}
-        />
-        <MenuRow
-          icon="account-group-outline"
-          tint={tints.blue}
-          label="Manage users"
-          subtitle="Search, view, edit, suspend or reactivate"
-          onPress={() => navigation.navigate('AdminUsers')}
-        />
-        <MenuRow
-          icon="account-check-outline"
-          tint={tints.purple}
-          label="Student verification"
-          subtitle="Approve or reject requests"
-          onPress={() => navigation.navigate('AdminVerifications')}
-        />
-        <MenuRow
-          icon="storefront-outline"
-          tint={tints.orange}
-          label="Manage vendors"
-          subtitle="Approve shops, owners, halal, visibility"
-          onPress={() => navigation.navigate('AdminVendors')}
         />
         <MenuRow
           icon="history"
@@ -187,6 +183,19 @@ export default function AdminDashboardScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  hero: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    rowGap: spacing.md,
+    backgroundColor: colors.primary,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    marginBottom: spacing.md,
+    ...shadow.raised,
+  },
+  heroItem: { flexGrow: 1, flexBasis: 130 },
+  heroValue: { fontSize: 28, fontWeight: '900', color: '#FFFFFF' },
+  heroLabel: { fontSize: 13, fontWeight: '600', color: colors.primarySoft, marginTop: 2 },
   loader: { marginVertical: spacing.xl },
   heading: { fontSize: 13, fontWeight: '800', color: colors.textMuted, textTransform: 'uppercase', marginBottom: spacing.sm },
   attentionRow: { flexDirection: 'row', gap: spacing.sm, marginBottom: spacing.md },

@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingVertical: 8,
   },
-  chipSelected: { borderColor: colors.primary, backgroundColor: '#FFEDD5' },
+  chipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   text: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   textSelected: { color: colors.primaryDark },
 });

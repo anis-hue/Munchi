@@ -1,18 +1,21 @@
 // Shared colours and spacing so every Munchi screen looks consistent.
+// The palette is the homepage's: Munchi red on warm white, with soft neutrals.
+// Change a colour here, not in a screen.
 export const colors = {
-  primary: '#EA580C', // Munchi orange
-  primaryDark: '#C2410C',
-  background: '#FFF7ED',
+  primary: '#B9362B', // Munchi red
+  primaryDark: '#8D2A21',
+  primarySoft: '#FCE9DC', // selected chips, highlight boxes
+  background: '#FCFAF6',
   surface: '#FFFFFF',
-  text: '#1F2937',
-  textMuted: '#6B7280',
-  border: '#E5E7EB',
+  text: '#292421',
+  textMuted: '#655850',
+  border: '#EBE1D6',
   error: '#B91C1C',
   errorBg: '#FEE2E2',
-  success: '#15803D',
-  successBg: '#DCFCE7',
-  info: '#1D4ED8',
-  infoBg: '#DBEAFE',
+  success: '#3F6135',
+  successBg: '#E6EFE0',
+  info: '#655850',
+  infoBg: '#F3EEE7',
 };
 
 export const spacing = {
@@ -33,17 +36,18 @@ export const radius = {
 
 // Soft card shadows. `boxShadow` works on iOS, Android and web in React Native 0.76+.
 export const shadow = {
-  card: { boxShadow: '0px 2px 10px rgba(31, 41, 55, 0.07)' },
-  raised: { boxShadow: '0px 6px 20px rgba(234, 88, 12, 0.14)' },
+  card: { boxShadow: '0px 2px 10px rgba(41, 36, 33, 0.07)' },
+  raised: { boxShadow: '0px 6px 20px rgba(185, 54, 43, 0.16)' },
 };
 
-// Tinted colours for icons and highlight cards.
+// Tinted colours for icons and highlight cards. Brand, rose and sand are the
+// decorative ones; green, amber and red carry meaning (good, waiting, problem).
 export const tints = {
-  orange: { bg: '#FFEDD5', fg: '#C2410C' },
-  green: { bg: '#DCFCE7', fg: '#15803D' },
-  blue: { bg: '#DBEAFE', fg: '#1D4ED8' },
-  purple: { bg: '#F3E8FF', fg: '#7E22CE' },
-  amber: { bg: '#FEF3C7', fg: '#92400E' },
+  brand: { bg: '#FCE9DC', fg: '#A32E24' },
+  rose: { bg: '#F8E1DE', fg: '#8D2A21' },
+  sand: { bg: '#F3EEE7', fg: '#655850' },
+  green: { bg: '#E6EFE0', fg: '#3F6135' },
+  amber: { bg: '#FBEFD0', fg: '#7A4F0E' },
   red: { bg: '#FEE2E2', fg: '#B91C1C' },
-  grey: { bg: '#F3F4F6', fg: '#374151' },
+  grey: { bg: '#EFECE8', fg: '#4A443F' },
 };

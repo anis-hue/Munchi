@@ -40,7 +40,7 @@ export default function ProfileHeader({ profile, email, onEditProfile }) {
 
   return (
     <View style={styles.card}>
-      {/* Orange band behind the avatar */}
+      {/* Red band behind the avatar */}
       <View style={styles.banner} />
 
       <View style={styles.avatarRing}>
@@ -129,7 +129,7 @@ const styles = StyleSheet.create({
   },
   avatar: { width: AVATAR, height: AVATAR, borderRadius: AVATAR / 2 },
   initialsAvatar: {
-    backgroundColor: tints.orange.bg,
+    backgroundColor: tints.brand.bg,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -157,13 +157,13 @@ export default function AccountSettingsScreen({ navigation }) {
     <Screen>
       {message ? <MessageBanner type={message.type} message={message.text} /> : null}
 
-      <SectionCard title="Profile" icon="account-circle-outline" tint={tints.orange}>
+      <SectionCard title="Profile" icon="account-circle-outline" tint={tints.brand}>
         <View style={styles.photoRow}>
           {profile?.avatar_url ? (
             <Image source={{ uri: profile.avatar_url }} style={styles.photo} accessibilityLabel="Your profile photo" />
           ) : (
             <View style={[styles.photo, styles.photoEmpty]}>
-              <MaterialCommunityIcons name="account" size={36} color={tints.orange.fg} />
+              <MaterialCommunityIcons name="account" size={36} color={tints.brand.fg} />
             </View>
           )}
           <View style={styles.photoButtons}>
@@ -194,9 +194,9 @@ export default function AccountSettingsScreen({ navigation }) {
         />
       </SectionCard>
 
-      <SectionCard title="Login & security" icon="shield-lock-outline" tint={tints.blue}>
-        <MenuRow icon="email-outline" tint={tints.blue} label="Email address" subtitle={email} onPress={() => navigation.navigate('ChangeEmail')} />
-        <MenuRow icon="lock-reset" tint={tints.blue} label="Change password" onPress={() => navigation.navigate('ChangePassword')} />
+      <SectionCard title="Login & security" icon="shield-lock-outline" tint={tints.sand}>
+        <MenuRow icon="email-outline" tint={tints.sand} label="Email address" subtitle={email} onPress={() => navigation.navigate('ChangeEmail')} />
+        <MenuRow icon="lock-reset" tint={tints.sand} label="Change password" onPress={() => navigation.navigate('ChangePassword')} />
         <MenuRow icon="cellphone-arrow-down" label="Log out of all devices" subtitle="If you think someone else is using your account" onPress={logOutEverywhere} last />
       </SectionCard>
 
@@ -218,7 +218,7 @@ export default function AccountSettingsScreen({ navigation }) {
         <Text style={styles.note}>Munchi does not send notifications yet. Your choices are saved for when it does.</Text>
       </SectionCard>
 
-      <SectionCard title="Privacy" icon="eye-off-outline" tint={tints.purple}>
+      <SectionCard title="Privacy" icon="eye-off-outline" tint={tints.rose}>
         {settings
           ? SWITCHES.privacy.map((item) => (
               <SettingSwitch key={item.key} item={item} value={settings[item.key]} onChange={(v) => toggle(item.key, v)} disabled={savingKey !== null} last />
@@ -242,7 +242,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   photoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.sm },
   photo: { width: 72, height: 72, borderRadius: 36 },
-  photoEmpty: { backgroundColor: tints.orange.bg, alignItems: 'center', justifyContent: 'center' },
+  photoEmpty: { backgroundColor: tints.brand.bg, alignItems: 'center', justifyContent: 'center' },
   photoButtons: { flex: 1, gap: spacing.sm },
   photoButton: {
     flexDirection: 'row',
@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: radius.pill,
-    backgroundColor: '#FFF7ED',
+    backgroundColor: colors.primarySoft,
     minHeight: 36,
   },
   photoButtonText: { fontSize: 14, fontWeight: '700', color: colors.primary },

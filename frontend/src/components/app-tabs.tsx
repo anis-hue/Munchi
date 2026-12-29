@@ -1,47 +1,29 @@
-// Bottom tab bar on iOS and Android. The web version is app-tabs.web.tsx;
-// keep the two lists of tabs (and their icons) the same.
+// Bottom tab bar on iOS and Android, for every role. The web version is
+// app-tabs.web.tsx. The tabs themselves are listed once, in lib/roles.js.
 //
 // Icons are plain PNG images (assets/images/tabIcons, drawn from the same
 // Material Community icons the web tab bar uses). PNGs work everywhere,
 // including Expo Go; "template" mode lets the tab bar colour them.
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { ROLE_TABS } from '@/lib/roles';
+import { colors } from '@/theme';
 
-const MUNCHI_RED = '#B9362B'; // same selected colour as the web tab bar
-
-export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
+export default function AppTabs({ role }: { role: keyof typeof ROLE_TABS }) {
   return (
     <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      iconColor={{ default: colors.textSecondary, selected: MUNCHI_RED }}
-      labelStyle={{ default: { color: colors.textSecondary }, selected: { color: MUNCHI_RED } }}
+      backgroundColor={colors.surface}
+      indicatorColor={colors.primarySoft}
+      iconColor={{ default: colors.textMuted, selected: colors.primary }}
+      labelStyle={{ default: { color: colors.textMuted }, selected: { color: colors.primary } }}
       // Android hides unselected labels when there are 4+ tabs; always show them.
       labelVisibilityMode="labeled">
-      <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/home.png')} renderingMode="template" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="discover">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/discover.png')} renderingMode="template" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>AI Recipe</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/ai-recipe.png')} renderingMode="template" />
-      </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={require('@/assets/images/tabIcons/profile.png')} renderingMode="template" />
-      </NativeTabs.Trigger>
+      {ROLE_TABS[role].map((tab) => (
+        <NativeTabs.Trigger key={tab.name} name={tab.name}>
+          <NativeTabs.Trigger.Label>{('shortLabel' in tab && tab.shortLabel) || tab.label}</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon src={tab.image} renderingMode="template" />
+        </NativeTabs.Trigger>
+      ))}
     </NativeTabs>
   );
 }

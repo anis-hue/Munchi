@@ -10,6 +10,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import StatusBadge from '../../components/StatusBadge';
 import FilterChips from '../../components/FilterChips';
+import { CardGrid } from '../../components/layout/Responsive';
 import { useAuth } from '../../context/AuthContext';
 import { apiRequest } from '../../lib/api';
 import { confirmAction } from '../../lib/confirm';
@@ -78,7 +79,7 @@ function UserCard({ account, isSelf, busy, onToggleStatus, onOpen }) {
   );
 }
 
-export default function AdminUsersScreen({ navigation }) {
+export default function AdminUsersScreen({ navigation, header }) {
   const { user } = useAuth();
   const [users, setUsers] = useState([]);
   const [total, setTotal] = useState(0);
@@ -177,7 +178,8 @@ export default function AdminUsersScreen({ navigation }) {
   }
 
   return (
-    <Screen>
+    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} wide>
+      {header}
       <FormInput
         label="Search by name or email"
         value={searchText}
@@ -187,7 +189,9 @@ export default function AdminUsersScreen({ navigation }) {
         returnKeyType="search"
         onSubmitEditing={applySearch}
       />
-      <PrimaryButton title="Search" variant="secondary" onPress={applySearch} />
+      <View style={styles.search}>
+        <PrimaryButton title="Search" variant="secondary" onPress={applySearch} />
+      </View>
       <View style={styles.spacer} />
 
       <FilterChips
@@ -212,6 +216,7 @@ export default function AdminUsersScreen({ navigation }) {
             Showing {users.length} of {total} account{total === 1 ? '' : 's'}
           </Text>
           {users.length === 0 ? <Text style={styles.empty}>No accounts match these filters.</Text> : null}
+          <CardGrid>
           {users.map((account) => (
             <UserCard
               key={account.id}
@@ -222,6 +227,7 @@ export default function AdminUsersScreen({ navigation }) {
               onOpen={(item) => navigation.navigate('AdminUserDetail', { id: item.id })}
             />
           ))}
+          </CardGrid>
           {users.length < total ? (
             <PrimaryButton title="Load more" variant="secondary" onPress={handleLoadMore} loading={loadingMore} />
           ) : null}
@@ -232,6 +238,7 @@ export default function AdminUsersScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  search: { width: '100%', maxWidth: 420 },
   spacer: { height: spacing.md },
   loader: { marginVertical: spacing.xl },
   count: { fontSize: 13, color: colors.textMuted, marginBottom: spacing.sm },

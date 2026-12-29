@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
     backgroundColor: colors.surface,
   },
-  chipOn: { backgroundColor: '#FFEDD5', borderColor: colors.primary },
+  chipOn: { backgroundColor: colors.primarySoft, borderColor: colors.primary },
   chipText: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   chipTextOn: { color: colors.primaryDark },
 });

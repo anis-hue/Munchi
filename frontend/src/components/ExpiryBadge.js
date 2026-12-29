@@ -5,7 +5,7 @@ import { colors } from '../theme';
 
 const TONES = {
   urgent: { bg: colors.errorBg, text: colors.error },
-  soon: { bg: '#FFEDD5', text: colors.primaryDark },
+  soon: { bg: colors.primarySoft, text: colors.primaryDark },
   calm: { bg: colors.successBg, text: colors.success },
   expired: { bg: colors.border, text: colors.textMuted },
 };

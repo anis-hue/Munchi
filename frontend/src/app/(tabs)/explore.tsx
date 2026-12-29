@@ -10,21 +10,8 @@ import {
 import { useState } from "react";
 import { API_BASE_URL } from "../../lib/api";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Rect, Path } from "react-native-svg";
+import { MunchiLogo } from "../../components/MunchiHeader";
 
-const MunchiLogo = () => (
-  <Svg width={42} height={42} viewBox="0 0 64 64">
-    <Rect width="64" height="64" rx="18" fill="#B9362B" />
-    <Path
-      d="M14 32v-3a9 9 0 0 1 18 0v6m0-6a9 9 0 0 1 18 0v3c0 8-8 14-18 14s-18-6-18-14Z"
-      fill="none"
-      stroke="#FFF6E8"
-      strokeWidth="6.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
 const equipmentOptions = [
   "Stove",
   "Microwave",
@@ -771,7 +758,7 @@ export default function RecipeScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="e.g. Eggs, rice, onion, chicken..."
-                placeholderTextColor="#A4AA9E"
+                placeholderTextColor="#A49A91"
                 value={ingredients}
                 onChangeText={setIngredients}
                 multiline
@@ -926,11 +913,12 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 24,
+    paddingTop: 32,
     marginBottom: 18,
   },
   topBar: {
     paddingHorizontal: 24,
-    paddingTop: 12,
+    paddingTop: 32,
     marginBottom: 20,
   },
 
@@ -972,7 +960,7 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#E9EDE3",
+    borderColor: "#EBE1D6",
   },
   sectionTitle: {
     fontSize: 17,
@@ -982,7 +970,7 @@ const styles = StyleSheet.create({
 
   description: {
     fontSize: 12,
-    color: "#92998E",
+    color: "#8A7B70",
     marginTop: 5,
   },
   stepsContainer: {
@@ -1031,7 +1019,7 @@ const styles = StyleSheet.create({
   },
 
   input: {
-    backgroundColor: "#F6F8F2",
+    backgroundColor: "#FCFAF6",
     borderRadius: 15,
     padding: 16,
     minHeight: 115,
@@ -1039,7 +1027,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: "#292421",
     borderWidth: 1,
-    borderColor: "#E8EDE2",
+    borderColor: "#EBE1D6",
   },
   optionsContainer: {
     flexDirection: "row",
@@ -1056,7 +1044,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     backgroundColor: "#FCFAF6",
     borderWidth: 1,
-    borderColor: "#E5EBDD",
+    borderColor: "#EBE1D6",
   },
 
   selectedOption: {
@@ -1070,7 +1058,7 @@ const styles = StyleSheet.create({
   },
 
   selectedOptionText: {
-    color: "#E5EBDD",
+    color: "#EBE1D6",
   },
   generateButton: {
     backgroundColor: "#B9362B",
@@ -1092,7 +1080,7 @@ const styles = StyleSheet.create({
 
   footer: {
     textAlign: "center",
-    color: "#82917F",
+    color: "#655850",
     fontSize: 12,
     marginTop: 25,
   },
@@ -1105,10 +1093,10 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#DCE8D6",
+    borderColor: "#EBE1D6",
   },
   resultLabel: {
-    color: "#71936F",
+    color: "#A32E24",
     fontSize: 11,
     fontWeight: "bold",
     letterSpacing: 1.5,
@@ -1116,7 +1104,7 @@ const styles = StyleSheet.create({
   resultTitle: {
     fontSize: 23,
     fontWeight: "bold",
-    color: "#263B2C",
+    color: "#292421",
     marginTop: 12,
   },
   resultDescription: {
@@ -1132,20 +1120,20 @@ const styles = StyleSheet.create({
   },
   resultInfoText: {
     fontSize: 12,
-    color: "#526B56",
-    backgroundColor: "#F3F5EC",
+    color: "#655850",
+    backgroundColor: "#F3EEE7",
     padding: 9,
     borderRadius: 10,
   },
   resultDivider: {
     height: 1,
-    backgroundColor: "#E9EDE3",
+    backgroundColor: "#EBE1D6",
     marginVertical: 20,
   },
   resultHeading: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#39734D",
+    color: "#B9362B",
     marginTop: 12,
     marginBottom: 10,
   },
@@ -1164,13 +1152,13 @@ const styles = StyleSheet.create({
 
   closeButton: {
     fontSize: 22,
-    color: "#526B56",
+    color: "#655850",
     fontWeight: "bold",
     paddingHorizontal: 5,
   },
 
   closeRecipeButton: {
-    backgroundColor: "#39734D",
+    backgroundColor: "#B9362B",
     padding: 15,
     borderRadius: 14,
     alignItems: "center",
@@ -1184,7 +1172,7 @@ const styles = StyleSheet.create({
     paddingVertical: 18,
     backgroundColor: "#FFFDF5",
     borderBottomWidth: 1,
-    borderBottomColor: "#E9EDE3",
+    borderBottomColor: "#EBE1D6",
   },
 
   recipePageContent: {
@@ -1197,13 +1185,13 @@ const styles = StyleSheet.create({
     padding: 22,
     borderRadius: 22,
     borderWidth: 1,
-    borderColor: "#E9EDE3",
+    borderColor: "#EBE1D6",
   },
 
   recipePageTitle: {
     fontSize: 23,
     fontWeight: "bold",
-    color: "#263B2C",
+    color: "#292421",
     marginBottom: 20,
   },
 
@@ -1214,7 +1202,7 @@ const styles = StyleSheet.create({
   },
 
   headerBadge: {
-    backgroundColor: "#E9F0E5",
+    backgroundColor: "#FCE9DC",
     alignSelf: "flex-start",
     paddingHorizontal: 12,
     paddingVertical: 7,
@@ -1240,8 +1228,8 @@ const styles = StyleSheet.create({
   },
 
   stepNumberInactive: {
-    backgroundColor: "#E9EDE3",
-    color: "#82917F",
+    backgroundColor: "#EBE1D6",
+    color: "#655850",
     fontSize: 11,
     fontWeight: "bold",
     padding: 7,
@@ -1249,20 +1237,20 @@ const styles = StyleSheet.create({
   },
 
   stepText: {
-    color: "#39734D",
+    color: "#B9362B",
     fontSize: 12,
     fontWeight: "bold",
   },
 
   stepTextInactive: {
-    color: "#A0A89D",
+    color: "#8A7B70",
     fontSize: 12,
   },
 
   stepLine: {
     flex: 1,
     height: 1,
-    backgroundColor: "#DCE5D7",
+    backgroundColor: "#EBE1D6",
     marginHorizontal: 12,
   },
 
@@ -1279,7 +1267,7 @@ const styles = StyleSheet.create({
 
   inputHint: {
     fontSize: 11,
-    color: "#8B9788",
+    color: "#655850",
     marginTop: 12,
   },
 
@@ -1288,7 +1276,7 @@ const styles = StyleSheet.create({
   },
 
   checkIcon: {
-    color: "#39734D",
+    color: "#B9362B",
     fontWeight: "bold",
   },
 
@@ -1297,7 +1285,7 @@ const styles = StyleSheet.create({
   },
   backButton: {
     alignSelf: "flex-start",
-    backgroundColor: "#E8EFE3",
+    backgroundColor: "#FCE9DC",
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 20,
@@ -1307,14 +1295,14 @@ const styles = StyleSheet.create({
   },
 
   backButtonText: {
-    color: "#486344",
+    color: "#8D2A21",
     fontSize: 14,
     fontWeight: "600",
   },
 
   recipeImagePlaceholder: {
     height: 190,
-    backgroundColor: "#E8EFE3",
+    backgroundColor: "#FCE9DC",
     borderRadius: 18,
     justifyContent: "center",
     alignItems: "center",
@@ -1384,27 +1372,27 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingVertical: 11,
     borderBottomWidth: 1,
-    borderBottomColor: "#EEF0E9",
+    borderBottomColor: "#EBE1D6",
   },
   ingredientBullet: {
     fontSize: 18,
-    color: "#78936C",
+    color: "#A32E24",
     marginRight: 10,
   },
   ingredientName: {
     flex: 1,
     fontSize: 14,
-    color: "#485343",
+    color: "#292421",
   },
   ingredientQuantity: {
     fontSize: 13,
-    color: "#879080",
+    color: "#655850",
     fontWeight: "600",
   },
   saveButton: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
-    borderColor: "#486344",
+    borderColor: "#8D2A21",
     borderRadius: 15,
     paddingVertical: 16,
     paddingHorizontal: 20,
@@ -1415,7 +1403,7 @@ const styles = StyleSheet.create({
     alignSelf: "center",
   },
   saveButtonText: {
-    color: "#486344",
+    color: "#8D2A21",
     fontSize: 15,
     fontWeight: "bold",
   },
@@ -1424,7 +1412,7 @@ const styles = StyleSheet.create({
     width: 44,
     height: 40,
     borderRadius: 10,
-    backgroundColor: "#39734D",
+    backgroundColor: "#B9362B",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1446,7 +1434,7 @@ const styles = StyleSheet.create({
     width: 34,
     height: 34,
     borderRadius: 17,
-    backgroundColor: "#E8EFE3",
+    backgroundColor: "#FCE9DC",
     justifyContent: "center",
     alignItems: "center",
     flexShrink: 0,
@@ -1455,14 +1443,14 @@ const styles = StyleSheet.create({
   instructionNumberText: {
     fontSize: 15,
     fontWeight: "bold",
-    color: "#486344",
+    color: "#8D2A21",
   },
 
   instructionText: {
     flex: 1,
     fontSize: 14,
     lineHeight: 23,
-    color: "#4D584B",
+    color: "#292421",
   },
   modalOverlay: {
     flex: 1,

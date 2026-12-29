@@ -1,5 +1,5 @@
 // Helpers for the admin dashboard and reports (data from GET /admin/overview).
-import { colors, tints } from '../theme';
+import { colors } from '../theme';
 
 export const RANGE_OPTIONS = [
   { value: 7, label: 'Last 7 days' },
@@ -37,11 +37,11 @@ export function toBars(series, bucket) {
   });
 }
 
-// Roles: validated categorical colours (blue, orange, purple; colourblind-safe).
+// Roles. Every chart row also shows its name and number, so colour is never the only cue.
 export const ROLE_ITEMS = [
-  { key: 'student', label: 'Students', color: tints.blue.fg },
-  { key: 'vendor', label: 'Vendors', color: tints.orange.fg },
-  { key: 'admin', label: 'Administrators', color: tints.purple.fg },
+  { key: 'student', label: 'Students', color: '#D98E7F' },
+  { key: 'vendor', label: 'Vendors', color: colors.primary },
+  { key: 'admin', label: 'Administrators', color: colors.textMuted },
 ];
 
 // Order statuses use the same colours as their status badges.
@@ -49,6 +49,13 @@ export const ORDER_STATUS_ITEMS = [
   { key: 'completed', label: 'Completed', color: colors.success },
   { key: 'reserved', label: 'Reserved', color: colors.info },
   { key: 'cancelled', label: 'Cancelled', color: colors.error },
+  { key: 'expired', label: 'Expired', color: '#9CA3AF' },
+];
+
+export const DEAL_STATUS_ITEMS = [
+  { key: 'active', label: 'Active', color: colors.success },
+  { key: 'paused', label: 'Paused', color: '#D97706' },
+  { key: 'sold_out', label: 'Sold out', color: colors.error },
   { key: 'expired', label: 'Expired', color: '#9CA3AF' },
 ];
 

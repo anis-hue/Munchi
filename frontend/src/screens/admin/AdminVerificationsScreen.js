@@ -9,6 +9,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import StatusBadge from '../../components/StatusBadge';
 import FilterChips from '../../components/FilterChips';
+import { CardGrid } from '../../components/layout/Responsive';
 import { apiRequest } from '../../lib/api';
 import { confirmAction } from '../../lib/confirm';
 import { colors, spacing } from '../../theme';
@@ -30,7 +31,7 @@ function formatDateTime(isoDate) {
   });
 }
 
-export default function AdminVerificationsScreen() {
+export default function AdminVerificationsScreen({ header }) {
   const [statusTab, setStatusTab] = useState('pending');
   const [requests, setRequests] = useState([]);
   const [total, setTotal] = useState(0);
@@ -137,7 +138,8 @@ export default function AdminVerificationsScreen() {
   }
 
   return (
-    <Screen>
+    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} wide>
+      {header}
       <FilterChips options={STATUS_TABS} value={statusTab} onChange={changeTab} />
 
       <MessageBanner type="success" message={successMessage} />
@@ -156,6 +158,7 @@ export default function AdminVerificationsScreen() {
             </Text>
           ) : null}
 
+          <CardGrid>
           {requests.map((request) => {
             const isBusy = busyId === request.id;
             const isRejecting = rejectingId === request.id;
@@ -218,6 +221,7 @@ export default function AdminVerificationsScreen() {
               </View>
             );
           })}
+          </CardGrid>
         </>
       )}
     </Screen>

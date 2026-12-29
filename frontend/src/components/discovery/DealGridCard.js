@@ -29,13 +29,22 @@ export default function DealGridCard({ deal, onPressDeal }) {
 
   // The whole card is one tap target. Inner buttons (Claim, Directions) still
   // handle their own taps, because the innermost pressable wins.
+  // Browsers do not allow a button inside a button, so on web the card is only
+  // a clickable area; keyboard and screen reader users open it with Claim Deal.
+  const cardRole =
+    Platform.OS === "web"
+      ? { tabIndex: -1 }
+      : {
+          accessibilityRole: "button",
+          accessibilityLabel: `${deal.title}, ${formatPrice(deal.current_price)}`,
+          accessibilityHint: "Opens this deal to claim it",
+        };
+
   return (
     <Pressable
       onPress={openDeal}
       disabled={!onPressDeal}
-      accessibilityRole="button"
-      accessibilityLabel={`${deal.title}, ${formatPrice(deal.current_price)}`}
-      accessibilityHint="Opens this deal to claim it"
+      {...cardRole}
       style={({ pressed, hovered }) => [
         styles.card,
         Platform.OS === "web" && styles.cardClickable,

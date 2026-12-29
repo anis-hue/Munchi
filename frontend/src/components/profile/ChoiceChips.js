@@ -53,7 +53,7 @@ const styles = StyleSheet.create({
     minHeight: 38,
     backgroundColor: colors.surface,
   },
-  chipOn: { backgroundColor: tints.orange.bg, borderColor: colors.primary },
+  chipOn: { backgroundColor: tints.brand.bg, borderColor: colors.primary },
   text: { fontSize: 14, fontWeight: '600', color: colors.textMuted },
   textOn: { color: colors.primaryDark },
 });

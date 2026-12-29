@@ -1,12 +1,16 @@
 // A coloured statistic tile: icon, big value, label. Used by My Munchi
 // Impact (students) and the shop dashboard (vendors).
+import { createContext, useContext } from 'react';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../theme';
 
+const Basis = createContext('45%');
+
 export default function StatCard({ icon, value, label, tint, hint }) {
+  const flexBasis = useContext(Basis);
   return (
-    <View style={[styles.stat, { backgroundColor: tint.bg }]} accessible accessibilityLabel={`${label}: ${value}`}>
+    <View style={[styles.stat, { backgroundColor: tint.bg, flexBasis }]} accessible accessibilityLabel={`${label}: ${value}`}>
       <View style={styles.statIcon}>
         <MaterialCommunityIcons name={icon} size={22} color={tint.fg} />
       </View>
@@ -19,16 +23,19 @@ export default function StatCard({ icon, value, label, tint, hint }) {
   );
 }
 
-// Wrap StatCards in this: two per row.
-export function StatGrid({ children }) {
-  return <View style={styles.grid}>{children}</View>;
+// Wrap StatCards in this: two per row, or four when the card is wide.
+export function StatGrid({ children, four = false }) {
+  return (
+    <Basis.Provider value={four ? '22%' : '45%'}>
+      <View style={styles.grid}>{children}</View>
+    </Basis.Provider>
+  );
 }
 
 const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm + 2 },
   stat: {
     flexGrow: 1,
-    flexBasis: '45%', // two per row on phones, still two on wide screens (card is max 480px)
     borderRadius: radius.md + 2,
     padding: spacing.md,
     minHeight: 112,

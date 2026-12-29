@@ -189,11 +189,11 @@ export default function AdminVendorDetailScreen({ navigation, route }) {
         title={shop.name}
         subtitle={`${categoryLabel(shop.category)} · on Munchi since ${formatOrderDate(shop.created_at)}`}
         icon="storefront-outline"
-        tint={tints.orange}
+        tint={tints.brand}
         right={<StatusBadge type="vendorApproval" value={shop.approval_status} />}
       >
         <StatGrid>
-          <StatCard icon="tag-outline" value={data.deals.counts.active} label="Active deals" hint={`${data.deals.total} in total`} tint={tints.blue} />
+          <StatCard icon="tag-outline" value={data.deals.counts.active} label="Active deals" hint={`${data.deals.total} in total`} tint={tints.sand} />
           <StatCard icon="food-variant" value={data.orders.completed} label="Completed orders" tint={tints.green} />
           <StatCard icon="cash-multiple" value={formatRM(data.orders.revenue)} label="Paid at counter" tint={tints.amber} />
         </StatGrid>
@@ -253,7 +253,7 @@ export default function AdminVendorDetailScreen({ navigation, route }) {
         />
       </SectionCard>
 
-      <SectionCard title="Owner" subtitle="The vendor account that manages this shop" icon="account-tie-outline" tint={tints.purple}>
+      <SectionCard title="Owner" subtitle="The vendor account that manages this shop" icon="account-tie-outline" tint={tints.rose}>
         {shop.owner ? (
           <MenuRow
             icon="account-outline"

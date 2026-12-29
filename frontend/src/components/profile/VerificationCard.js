@@ -21,7 +21,7 @@ const BENEFITS = [
   { icon: 'shield-check-outline', text: 'Checked by a Munchi administrator, so vendors can trust it' },
 ];
 
-const TINT = { unverified: tints.grey, pending: tints.amber, approved: tints.purple, rejected: tints.red };
+const TINT = { unverified: tints.grey, pending: tints.amber, approved: tints.rose, rejected: tints.red };
 
 function formatDate(iso) {
   return iso ? new Date(iso).toLocaleDateString('en-MY', { day: 'numeric', month: 'long', year: 'numeric' }) : '-';
@@ -30,7 +30,7 @@ function formatDate(iso) {
 function InfoRow({ icon, label, value }) {
   return (
     <View style={styles.infoRow}>
-      <MaterialCommunityIcons name={icon} size={18} color={tints.purple.fg} />
+      <MaterialCommunityIcons name={icon} size={18} color={tints.rose.fg} />
       <Text style={styles.infoLabel}>{label}</Text>
       <Text style={styles.infoValue}>{value}</Text>
     </View>
@@ -131,13 +131,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm + 4,
-    backgroundColor: tints.purple.fg,
+    backgroundColor: tints.rose.fg,
     borderRadius: radius.md + 2,
     padding: spacing.md,
   },
   verifiedTitle: { fontSize: 17, fontWeight: '800', color: '#FFFFFF' },
-  verifiedSub: { fontSize: 13, color: '#F3E8FF' },
-  infoBox: { backgroundColor: tints.purple.bg, borderRadius: radius.md, padding: spacing.sm + 4, marginTop: spacing.sm + 4, gap: 8 },
+  verifiedSub: { fontSize: 13, color: colors.primarySoft },
+  infoBox: { backgroundColor: tints.rose.bg, borderRadius: radius.md, padding: spacing.sm + 4, marginTop: spacing.sm + 4, gap: 8 },
   infoRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   infoLabel: { fontSize: 13, color: colors.textMuted, flex: 1 },
   infoValue: { fontSize: 13, fontWeight: '700', color: colors.text, flexShrink: 1, textAlign: 'right' },

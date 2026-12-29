@@ -3,8 +3,8 @@ Vendor profile numbers (Module 1, Phase 5). Pure functions, see
 tests/test_vendor_stats.py. The router passes in the vendor's own shops,
 deals and the claims made on those deals, straight from Supabase.
 
-Privacy: vendors see their orders, never who placed them (no student names
-or emails are returned).
+Privacy: these numbers never say who placed an order (no student names or
+emails). See core/vendor_orders.py for what the order list may show.
 """
 
 from datetime import date, datetime, timedelta, timezone
@@ -98,6 +98,13 @@ def summarise_shop(deals: list[dict], claims: list[dict], now: datetime) -> dict
         for d in sorted(deals, key=lambda d: d["created_at"], reverse=True)
     ]
 
+    # Best sellers: deals with at least one completed order, most sold first.
+    best = sorted(sold_per_deal.items(), key=lambda item: -item[1])[:5]
+    top_deals = [
+        {"id": deal_id, "title": deals_by_id.get(deal_id, {}).get("title") or "Deleted deal", "sold": sold}
+        for deal_id, sold in best
+    ]
+
     finished = order_counts["completed"] + order_counts["cancelled"] + order_counts["expired"]
     return {
         "listings": {"counts": listing_counts, "total": len(deals), "stock_left": stock_left, "items": items[:20]},
@@ -119,5 +126,6 @@ def summarise_shop(deals: list[dict], claims: list[dict], now: datetime) -> dict
             "completion_rate": round(order_counts["completed"] / finished, 3) if finished else None,
             "active_listings": listing_counts["active"],
             "sold_out_listings": listing_counts["sold_out"],
+            "top_deals": top_deals,
         },
     }

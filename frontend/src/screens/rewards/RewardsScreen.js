@@ -59,7 +59,7 @@ export default function RewardsScreen() {
       </View>
 
       {/* Level ladder */}
-      <SectionCard title="Levels" icon="stairs-up" tint={tints.orange}>
+      <SectionCard title="Levels" icon="stairs-up" tint={tints.brand}>
         {levels.map((lv, index) => {
           const reached = points.total >= lv.min_points;
           const isCurrent = lv.key === level.key;
@@ -100,7 +100,7 @@ export default function RewardsScreen() {
       </SectionCard>
 
       {/* How it works */}
-      <SectionCard title="How to earn points" icon="information-outline" tint={tints.blue}>
+      <SectionCard title="How to earn points" icon="information-outline" tint={tints.sand}>
         <Text style={styles.body}>
           • <Text style={styles.bold}>{points.rule.base_per_order} points</Text> for every completed order (collected at
           the counter).
@@ -110,7 +110,7 @@ export default function RewardsScreen() {
         </Text>
         <Text style={styles.body}>• Cancelled or expired claims do not earn points.</Text>
         <View style={styles.note}>
-          <MaterialCommunityIcons name="gift-outline" size={18} color={tints.purple.fg} />
+          <MaterialCommunityIcons name="gift-outline" size={18} color={tints.rose.fg} />
           <Text style={styles.noteText}>
             Points unlock levels and badges. Spending points on vouchers is planned for a later version.
           </Text>
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     ...shadow.raised,
   },
   heroPoints: { fontSize: 44, fontWeight: '900', color: '#FFFFFF', marginTop: spacing.xs },
-  heroLabel: { fontSize: 14, fontWeight: '600', color: '#FFEDD5' },
+  heroLabel: { fontSize: 14, fontWeight: '600', color: colors.primarySoft },
   heroLevel: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -176,12 +176,12 @@ const styles = StyleSheet.create({
   note: {
     flexDirection: 'row',
     gap: spacing.sm,
-    backgroundColor: tints.purple.bg,
+    backgroundColor: tints.rose.bg,
     borderRadius: radius.md,
     padding: spacing.sm + 4,
     marginTop: spacing.sm,
   },
-  noteText: { flex: 1, fontSize: 13, color: tints.purple.fg, lineHeight: 19 },
+  noteText: { flex: 1, fontSize: 13, color: tints.rose.fg, lineHeight: 19 },
   historyRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: spacing.sm + 2, gap: spacing.sm },
   historyTitle: { fontSize: 14, fontWeight: '600', color: colors.text },
   historyPoints: { fontSize: 15, fontWeight: '800', color: tints.green.fg },

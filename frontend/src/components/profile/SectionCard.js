@@ -5,7 +5,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, shadow, spacing, tints } from '../../theme';
 
-export default function SectionCard({ title, subtitle, icon, tint = tints.orange, right, children, style }) {
+export default function SectionCard({ title, subtitle, icon, tint = tints.brand, right, children, style }) {
   return (
     <View style={[styles.card, style]}>
       {title ? (

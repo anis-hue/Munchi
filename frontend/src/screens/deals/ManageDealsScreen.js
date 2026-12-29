@@ -1,12 +1,15 @@
-// Manage Deals screen (for Vendors and Admins).
-// Vendors see deals for their owned vendor(s) via GET /deals?mine=true.
-// Admins can filter across all deals by status (active, paused, sold_out, expired).
-import { useCallback, useState } from 'react';
+// Deal management, used by two tabs:
+//   vendors: "My Listing", their own shop's deals (GET /deals?mine=true)
+//   admins:  "All deals", every shop's deals, any status (GET /admin/deals)
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import Screen from '../../components/Screen';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
+import FormInput from '../../components/FormInput';
+import PageHeader from '../../components/layout/PageHeader';
+import { CardGrid } from '../../components/layout/Responsive';
 import StatusBadge from '../../components/StatusBadge';
 import FilterChips from '../../components/FilterChips';
 import { useAuth } from '../../context/AuthContext';
@@ -14,7 +17,7 @@ import { apiRequest } from '../../lib/api';
 import { confirmAction } from '../../lib/confirm';
 import { colors, spacing } from '../../theme';
 
-const VENDOR_STATUS_FILTERS = [
+const STATUS_FILTERS = [
   { value: null, label: 'All' },
   { value: 'active', label: 'Active' },
   { value: 'paused', label: 'Paused' },
@@ -22,62 +25,113 @@ const VENDOR_STATUS_FILTERS = [
   { value: 'expired', label: 'Expired' },
 ];
 
-const ADMIN_STATUS_FILTERS = [
-  { value: 'active', label: 'Active' },
-  { value: 'paused', label: 'Paused' },
-  { value: 'sold_out', label: 'Sold out' },
-  { value: 'expired', label: 'Expired' },
-];
+const PAGE_SIZE = 50;
 
 function formatMoney(value) {
   const num = Number(value);
   return Number.isFinite(num) ? `RM ${num.toFixed(2)}` : 'RM -';
 }
 
-export default function ManageDealsScreen({ navigation, route }) {
+// A deal past its expiry date is no longer sold, even if it was left active.
+function shownStatus(deal) {
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return deal.status === 'active' && deal.expiry_date && deal.expiry_date < today ? 'expired' : deal.status;
+}
+
+export default function ManageDealsScreen({ navigation, route, header = null }) {
   const { profile } = useAuth();
   const isAdmin = profile?.role === 'admin';
-  const statusOptions = isAdmin ? ADMIN_STATUS_FILTERS : VENDOR_STATUS_FILTERS;
 
-  const [statusFilter, setStatusFilter] = useState(isAdmin ? 'active' : null);
+  const [statusFilter, setStatusFilter] = useState(null);
+  const [searchText, setSearchText] = useState('');
+  const [search, setSearch] = useState('');
   const [deals, setDeals] = useState([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
   const [vendors, setVendors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [error, setError] = useState(null);
   const routeMessage = route.params?.message || null;
   const [successMessage, setSuccessMessage] = useState(routeMessage);
+  const latestRequest = useRef(0); // ignore answers to older filters
 
-  const loadData = useCallback(async () => {
+  // Page 1 replaces the list; later pages are added to it.
+  const loadData = useCallback(async (pageNumber = 1) => {
+    const requestNumber = ++latestRequest.current;
     try {
-      const params = new URLSearchParams({ page: '1', page_size: '50' });
+      const params = new URLSearchParams({ page: String(pageNumber), page_size: String(PAGE_SIZE) });
       if (!isAdmin) params.set('mine', 'true');
       if (statusFilter) params.set('status', statusFilter);
+      if (isAdmin && search) params.set('search', search);
 
       const [dealsData, vendorsData] = await Promise.all([
-        apiRequest(`/deals?${params.toString()}`),
+        apiRequest(`${isAdmin ? '/admin/deals' : '/deals'}?${params.toString()}`),
         apiRequest('/deals/vendors?mine=true'),
       ]);
-      setDeals(dealsData.deals || []);
+      if (requestNumber !== latestRequest.current) return;
+      const loaded = dealsData.deals || [];
+      setDeals((current) => (pageNumber === 1 ? loaded : [...current, ...loaded]));
+      setTotal(dealsData.total || 0);
+      setPage(pageNumber);
       setVendors(vendorsData.vendors || []);
       setError(null);
     } catch (loadError) {
-      setError(loadError.message);
+      if (requestNumber === latestRequest.current) setError(loadError.message);
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (requestNumber === latestRequest.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
-  }, [isAdmin, statusFilter]);
+  }, [isAdmin, statusFilter, search]);
 
   useFocusEffect(
     useCallback(() => {
-      if (routeMessage) {
-        setSuccessMessage(routeMessage);
-      }
       loadData();
-    }, [loadData, routeMessage])
+    }, [loadData])
   );
+
+  // "Created ..." from the deal form: show it once, then drop it from the URL
+  // so it does not come back when this tab is opened again.
+  useEffect(() => {
+    if (!routeMessage) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSuccessMessage(routeMessage);
+    navigation.setParams({ message: undefined });
+  }, [routeMessage, navigation]);
+
+  function applySearch() {
+    if (searchText.trim() === search) return;
+    setLoading(true);
+    setSearch(searchText.trim());
+  }
+
+  async function handleLoadMore() {
+    setLoadingMore(true);
+    await loadData(page + 1);
+    setLoadingMore(false);
+  }
+
+  // Quick availability switch: active <-> paused.
+  async function handleToggle(deal) {
+    const nextStatus = deal.status === 'active' ? 'paused' : 'active';
+    setBusyId(deal.id);
+    setError(null);
+    setSuccessMessage(null);
+    try {
+      await apiRequest(`/deals/${deal.id}`, { method: 'PATCH', body: { status: nextStatus } });
+      setSuccessMessage(nextStatus === 'active' ? `"${deal.title}" is on sale again.` : `Paused "${deal.title}".`);
+      await loadData();
+    } catch (toggleError) {
+      setError(toggleError.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function handleDelete(deal) {
     const confirmed = await confirmAction({
@@ -94,6 +148,7 @@ export default function ManageDealsScreen({ navigation, route }) {
     try {
       await apiRequest(`/deals/${deal.id}`, { method: 'DELETE' });
       setDeals((current) => current.filter((item) => item.id !== deal.id));
+      setTotal((current) => Math.max(0, current - 1));
       setSuccessMessage(`Deleted "${deal.title}".`);
     } catch (deleteError) {
       setError(deleteError.message);
@@ -110,14 +165,15 @@ export default function ManageDealsScreen({ navigation, route }) {
   const vendorNeedsOwner = !loading && !isAdmin && vendors.length === 0;
 
   return (
-    <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={['top', 'bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+      {header ?? <PageHeader title="My Listing" subtitle="Add deals, change prices and discounts, and update availability" />}
       <MessageBanner type="success" message={successMessage} />
       <MessageBanner type="error" message={error} />
 
       {vendorNeedsOwner ? (
         <MessageBanner
           type="info"
-          message="Your vendor account is not assigned to a shop yet. Ask an admin to set owner_id on your vendors row in Supabase SQL."
+          message="No visible shop is linked to your account yet. Ask a Munchi administrator to link or approve your shop."
         />
       ) : (
         <View style={styles.createButton}>
@@ -125,13 +181,29 @@ export default function ManageDealsScreen({ navigation, route }) {
             title="+ Create deal"
             onPress={() => navigation.navigate('DealForm', { vendors })}
           />
+          {isAdmin ? (
+            <PrimaryButton title="Verify a claim" variant="secondary" onPress={() => navigation.navigate('VerifyClaim')} />
+          ) : null}
         </View>
       )}
 
+      {isAdmin ? (
+        <FormInput
+          label="Search deals"
+          value={searchText}
+          onChangeText={setSearchText}
+          placeholder="Deal title, then press Enter"
+          returnKeyType="search"
+          onSubmitEditing={applySearch}
+          onBlur={applySearch}
+        />
+      ) : null}
+
       <FilterChips
-        options={statusOptions}
+        options={STATUS_FILTERS}
         value={statusFilter}
         onChange={(value) => {
+          if (value === statusFilter) return;
           setLoading(true);
           setStatusFilter(value);
         }}
@@ -146,17 +218,26 @@ export default function ManageDealsScreen({ navigation, route }) {
           <Text style={styles.emptyTitle}>No deals found</Text>
           <Text style={styles.emptyText}>
             {vendorNeedsOwner
-              ? 'Once your account owns a vendor row, your deals will appear here.'
-              : 'Tap "+ Create deal" above to post a surplus food deal.'}
+              ? 'Once your shop is linked, your deals will appear here.'
+              : statusFilter || search
+                ? 'No deals match this filter.'
+                : 'Tap "+ Create deal" above to post a surplus food deal.'}
           </Text>
         </View>
       ) : null}
 
+      {!loading && deals.length > 0 ? (
+        <Text style={styles.count}>
+          Showing {deals.length} of {total} {total === 1 ? 'deal' : 'deals'}
+        </Text>
+      ) : null}
+
+      <CardGrid>
       {deals.map((deal) => (
         <View key={deal.id} style={styles.card}>
           <View style={styles.cardTop}>
             <Text style={styles.title}>{deal.title}</Text>
-            <StatusBadge type="dealStatus" value={deal.status} />
+            <StatusBadge type="dealStatus" value={shownStatus(deal)} />
           </View>
           <Text style={styles.meta}>
             {deal.vendor_name || 'Campus Vendor'} · {deal.category}
@@ -166,10 +247,22 @@ export default function ManageDealsScreen({ navigation, route }) {
             {Math.round(deal.discount_pct)}%) · {deal.stock_quantity} left
           </Text>
           {deal.expiry_date ? (
-            <Text style={styles.meta}>Expires {deal.expiry_date}</Text>
+            <Text style={styles.meta}>
+              {shownStatus(deal) === 'expired' ? 'Expired' : 'Expires'} {deal.expiry_date}
+            </Text>
           ) : null}
 
           <View style={styles.actions}>
+            {['active', 'paused'].includes(shownStatus(deal)) ? (
+              <View style={styles.actionBtn}>
+                <PrimaryButton
+                  title={deal.status === 'active' ? 'Pause' : 'Resume'}
+                  variant={deal.status === 'active' ? 'secondary' : 'primary'}
+                  disabled={busyId === deal.id}
+                  onPress={() => handleToggle(deal)}
+                />
+              </View>
+            ) : null}
             <View style={styles.actionBtn}>
               <PrimaryButton
                 title="Edit"
@@ -189,12 +282,17 @@ export default function ManageDealsScreen({ navigation, route }) {
           </View>
         </View>
       ))}
+      </CardGrid>
+      {!loading && deals.length < total ? (
+        <PrimaryButton title="Load more" variant="secondary" onPress={handleLoadMore} loading={loadingMore} />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  createButton: { marginBottom: spacing.md },
+  createButton: { marginBottom: spacing.md, width: '100%', maxWidth: 420 },
+  count: { fontSize: 13, color: colors.textMuted, marginBottom: spacing.sm },
   loader: { marginVertical: spacing.xl },
   card: {
     backgroundColor: colors.surface,

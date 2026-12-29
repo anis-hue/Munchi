@@ -6,11 +6,10 @@
 //   Rewards              - students: level, next achievement, badges
 //   My Munchi            - students: my orders, food preferences
 //   Student verification - students: status, benefits, university, deals unlocked
-//   Shop dashboard       - vendors: shop info, performance, sales, listings,
-//                          orders received (see VendorDashboard)
+//   My shop              - vendors: shop info (sales, listings and orders have
+//                          their own tabs)
 //   Shop settings        - vendors: halal switch for their shop
 //   Your access          - vendors and admins: what the role may do
-//   Administration       - admins: links to the admin tools
 //   Account              - everyone: settings, edit profile, log out
 //
 // Hiding a section here is only for a tidy screen: every action behind it is
@@ -18,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import ShopHalalSettings from '../../components/ShopHalalSettings';
@@ -27,7 +27,8 @@ import MenuRow from '../../components/profile/MenuRow';
 import ImpactSection from '../../components/profile/ImpactSection';
 import VerificationCard from '../../components/profile/VerificationCard';
 import RewardsSummary from '../../components/profile/RewardsSummary';
-import VendorDashboard from '../../components/profile/VendorDashboard';
+import { ShopInfoCard } from '../../components/profile/VendorDashboard';
+import { Columns, useDesktop, useWide } from '../../components/layout/Responsive';
 import PermissionsCard from '../../components/profile/PermissionsCard';
 import { useAuth } from '../../context/AuthContext';
 import { confirmAction } from '../../lib/confirm';
@@ -40,6 +41,8 @@ const SAFE_EDGES = ['top', 'bottom'];
 
 export default function ProfileScreen({ navigation, route }) {
   const { user, profile, profileError, refreshProfile, signOut } = useAuth();
+  const wide = useWide();
+  const desktop = useDesktop();
   const [refreshing, setRefreshing] = useState(false);
   const [refreshCount, setRefreshCount] = useState(0);
   // Only students claim deals, so only they have impact and rewards.
@@ -99,146 +102,144 @@ export default function ProfileScreen({ navigation, route }) {
   const role = profile.role;
   const verificationStatus = profile.verification_status;
 
-  return (
-    <Screen edges={SAFE_EDGES} onRefresh={onRefresh} refreshing={refreshing}>
+  // Each section is made once here, then placed below: one column on phones,
+  // two or three on tablets and laptops.
+  const messages = (
+    <>
       {/* Success message passed back from the Edit Profile screen. */}
       <MessageBanner type="success" message={route?.params?.message} />
       <MessageBanner type="error" message={profileError} />
+    </>
+  );
 
-      <ProfileHeader
-        profile={profile}
-        email={user?.email ?? profile.email}
-        onEditProfile={() => navigation.navigate('EditProfile')}
+  const brand = isStudent ? <MunchiHeader /> : null;
+
+  const header = (
+    <ProfileHeader
+      profile={profile}
+      email={user?.email ?? profile.email}
+      onEditProfile={() => navigation.navigate('EditProfile')}
+    />
+  );
+
+  const impactAndRewards = isStudent ? (
+    <>
+      <ImpactSection data={impact.data} loading={impact.loading} error={impact.error} onRetry={impact.reload} />
+      <RewardsSummary data={impact.data} onSeeAll={() => navigation.navigate('Rewards')} />
+    </>
+  ) : null;
+
+  const myMunchi = isStudent ? (
+    <SectionCard title="My Munchi" icon="silverware-fork-knife">
+      <MenuRow
+        icon="receipt-text-outline"
+        tint={tints.sand}
+        label="My orders"
+        subtitle={
+          impact.data
+            ? `${impact.data.impact.completed_orders} completed · saved RM ${impact.data.impact.money_saved.toFixed(2)}`
+            : 'Your claims and purchases'
+        }
+        onPress={() => navigation.navigate('MyOrders')}
       />
+      <MenuRow
+        icon="food-apple-outline"
+        tint={tints.green}
+        label="Food preferences"
+        subtitle={
+          profile.preferences?.length
+            ? `${profile.preferences.length} selected · allergies, price, pickup`
+            : 'Favourites, diet, allergies, price, pickup'
+        }
+        onPress={() => navigation.navigate('FoodProfile')}
+        last
+      />
+    </SectionCard>
+  ) : null;
 
-      {isStudent ? (
-        <>
-          <ImpactSection
-            data={impact.data}
-            loading={impact.loading}
-            error={impact.error}
-            onRetry={impact.reload}
-          />
-          <RewardsSummary data={impact.data} onSeeAll={() => navigation.navigate('Rewards')} />
-        </>
-      ) : null}
+  const verification = isStudent ? (
+    <VerificationCard
+      status={verificationStatus}
+      refreshKey={refreshCount}
+      onOpen={() => navigation.navigate('StudentVerification')}
+    />
+  ) : null;
 
-      {isStudent ? (
-        <>
-          <SectionCard title="My Munchi" icon="silverware-fork-knife">
-            <MenuRow
-              icon="receipt-text-outline"
-              tint={tints.blue}
-              label="My orders"
-              subtitle={
-                impact.data
-                  ? `${impact.data.impact.completed_orders} completed · saved RM ${impact.data.impact.money_saved.toFixed(2)}`
-                  : 'Your claims and purchases'
-              }
-              onPress={() => navigation.navigate('MyOrders')}
-            />
-            <MenuRow
-              icon="food-apple-outline"
-              tint={tints.green}
-              label="Food preferences"
-              subtitle={
-                profile.preferences?.length
-                  ? `${profile.preferences.length} selected · allergies, price, pickup`
-                  : 'Favourites, diet, allergies, price, pickup'
-              }
-              onPress={() => navigation.navigate('FoodProfile')}
-              last
-            />
-          </SectionCard>
+  const shopInfo = isVendor ? (
+    <ShopInfoCard data={shop.data} loading={shop.loading} error={shop.error} onRetry={shop.reload} />
+  ) : null;
+  const shopSettings = isVendor ? <ShopHalalSettings /> : null;
 
-          <VerificationCard
-            status={verificationStatus}
-            refreshKey={refreshCount}
-            onOpen={() => navigation.navigate('StudentVerification')}
-          />
-        </>
-      ) : null}
+  const access = showsPermissions ? (
+    <PermissionsCard
+      title={role === 'admin' ? 'Administrator account' : 'Your vendor access'}
+      data={permissions.data}
+      loading={permissions.loading}
+      error={permissions.error}
+      accountStatus={profile.account_status}
+      lastSignIn={user?.last_sign_in_at}
+    />
+  ) : null;
 
-      {isVendor ? (
-        <>
-          <VendorDashboard
-            data={shop.data}
-            loading={shop.loading}
-            error={shop.error}
-            onRetry={shop.reload}
-            onManageDeals={() => navigation.navigate('ManageDeals')}
-            onVerifyClaim={() => navigation.navigate('VerifyClaim')}
-          />
-          <ShopHalalSettings />
-        </>
-      ) : null}
+  const account = (
+    <SectionCard title="Account" icon="cog-outline" tint={tints.grey}>
+      <MenuRow
+        icon="cog-outline"
+        label="Account settings"
+        subtitle="Photo, email, password, notifications, privacy"
+        onPress={() => navigation.navigate('AccountSettings')}
+      />
+      <MenuRow
+        icon="account-edit-outline"
+        label="Edit profile"
+        subtitle="Name and phone number"
+        onPress={() => navigation.navigate('EditProfile')}
+      />
+      <MenuRow icon="logout" label="Log out" onPress={handleLogOut} danger last />
+    </SectionCard>
+  );
 
-      {showsPermissions ? (
-        <PermissionsCard
-          title={role === 'admin' ? 'Administrator account' : 'Your vendor access'}
-          data={permissions.data}
-          loading={permissions.loading}
-          error={permissions.error}
-          accountStatus={profile.account_status}
-          lastSignIn={user?.last_sign_in_at}
-        />
-      ) : null}
+  if (wide) {
+    return (
+      <Screen edges={SAFE_EDGES} top={brand} wide onRefresh={onRefresh} refreshing={refreshing}>
+        {messages}
+        <Columns flex={desktop ? [1, 2] : [2, 3]}>
+          <View key="side">
+            {header}
+            {account}
+          </View>
+          <View key="main">
+            {impactAndRewards}
+            {isStudent ? (
+              <Columns when={desktop}>
+                {myMunchi}
+                {verification}
+              </Columns>
+            ) : null}
+            {isVendor ? (
+              <Columns when={desktop}>
+                {shopInfo}
+                {shopSettings}
+              </Columns>
+            ) : null}
+            {access}
+          </View>
+        </Columns>
+      </Screen>
+    );
+  }
 
-      {role === 'admin' ? (
-        <SectionCard title="Administration" icon="shield-account-outline" tint={tints.grey}>
-          <MenuRow
-            icon="view-dashboard-outline"
-            label="Admin dashboard"
-            subtitle="Platform numbers at a glance"
-            onPress={() => navigation.navigate('AdminDashboard')}
-          />
-          <MenuRow
-            icon="account-check-outline"
-            tint={tints.purple}
-            label="Review verifications"
-            subtitle="Approve or reject student requests"
-            onPress={() => navigation.navigate('AdminVerifications')}
-          />
-          <MenuRow
-            icon="account-group-outline"
-            tint={tints.blue}
-            label="Manage users"
-            subtitle="Search, suspend or reactivate accounts"
-            onPress={() => navigation.navigate('AdminUsers')}
-          />
-          <MenuRow
-            icon="storefront-outline"
-            tint={tints.green}
-            label="Manage vendors"
-            subtitle="Approve shops, owners, halal, visibility"
-            onPress={() => navigation.navigate('AdminVendors')}
-          />
-          <MenuRow
-            icon="tag-edit-outline"
-            tint={tints.orange}
-            label="All deals"
-            subtitle="Edit any shop's deals, verify any claim"
-            onPress={() => navigation.navigate('ManageDeals')}
-            last
-          />
-        </SectionCard>
-      ) : null}
-
-      <SectionCard title="Account" icon="cog-outline" tint={tints.grey}>
-        <MenuRow
-          icon="cog-outline"
-          label="Account settings"
-          subtitle="Photo, email, password, notifications, privacy"
-          onPress={() => navigation.navigate('AccountSettings')}
-        />
-        <MenuRow
-          icon="account-edit-outline"
-          label="Edit profile"
-          subtitle="Name and phone number"
-          onPress={() => navigation.navigate('EditProfile')}
-        />
-        <MenuRow icon="logout" label="Log out" onPress={handleLogOut} danger last />
-      </SectionCard>
+  return (
+    <Screen edges={SAFE_EDGES} top={brand} onRefresh={onRefresh} refreshing={refreshing}>
+      {messages}
+      {header}
+      {impactAndRewards}
+      {myMunchi}
+      {verification}
+      {shopInfo}
+      {shopSettings}
+      {access}
+      {account}
     </Screen>
   );
 }

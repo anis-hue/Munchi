@@ -9,8 +9,9 @@ The key is read from the .env file (SUPABASE_SERVICE_ROLE_KEY), which Git ignore
 import os
 from functools import lru_cache
 
+import httpx
 from fastapi import HTTPException
-from supabase import Client, create_client
+from supabase import Client, ClientOptions, create_client
 
 
 @lru_cache
@@ -24,4 +25,8 @@ def get_supabase_admin() -> Client:
             status_code=500,
             detail="Server is missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY",
         )
-    return create_client(url, service_key)
+    # FastAPI answers requests on several threads that share this client. The
+    # library's default HTTP/2 connection is not safe for that and fails at random
+    # when a screen loads several things at once; HTTP/1.1 gives each its own.
+    http = httpx.Client(http2=False, timeout=120, follow_redirects=True)
+    return create_client(url, service_key, options=ClientOptions(httpx_client=http))
