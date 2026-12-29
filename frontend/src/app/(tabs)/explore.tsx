@@ -1,4 +1,4 @@
-import {
+﻿import {
   View,
   Text,
   TextInput,
@@ -7,10 +7,15 @@ import {
   Pressable,
   Modal,
 } from "react-native";
-import { useState } from "react";
-import { API_BASE_URL } from "../../lib/api";
+import { useCallback, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { apiRequest } from "../../lib/api";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Rect, Path } from "react-native-svg";
+import {
+  getRecipeHistory,
+  saveRecipeHistory,
+} from "../../services/recipeHistoryService";
 
 const MunchiLogo = () => (
   <Svg width={42} height={42} viewBox="0 0 64 64">
@@ -59,6 +64,14 @@ type Recipe = {
   adaptation_note?: string;
 };
 
+type RecipeHistory = {
+  id: string;
+  ingredients: string[];
+  equipment: string[];
+  recipes: Recipe[];
+  created_at: string;
+};
+
 export default function RecipeScreen() {
   const [ingredients, setIngredients] = useState("");
   const [currentStep, setCurrentStep] = useState(1);
@@ -83,6 +96,38 @@ export default function RecipeScreen() {
     );
   };
 
+  const [history, setHistory] = useState<RecipeHistory[]>([]);
+  const [isHistoryLoading, setIsHistoryLoading] = useState(false);
+
+  const loadRecipeHistory = async () => {
+    setIsHistoryLoading(true);
+
+    try {
+      const data = await getRecipeHistory();
+      setHistory(data);
+    } catch (error) {
+      console.error("Failed to load recipe history:", error);
+    } finally {
+      setIsHistoryLoading(false);
+    }
+  };
+
+  const handleOpenHistory = (item: RecipeHistory) => {
+    setIngredients(item.ingredients.join(", "));
+    setSelectedEquipment(item.equipment);
+    setRecipes(item.recipes);
+    setRecipe(null);
+    setShowRecipe(true);
+    setShowInstructions(false);
+    setCurrentStep(2);
+  };
+
+  useFocusEffect(
+    useCallback(() => {
+      loadRecipeHistory();
+    }, []),
+  );
+
   const handleGenerateRecipe = async () => {
     if (ingredients.trim() === "") {
       showValidation("Please enter your available ingredients! 🥬");
@@ -99,23 +144,18 @@ export default function RecipeScreen() {
     setRecipe(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/generate-recipe`, {
+      const data = await apiRequest("/generate-recipe", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        body: {
           ingredients: ingredients
             .split(",")
             .map((item) => item.trim())
             .filter((item) => item.length > 0),
           equipment: selectedEquipment,
-        }),
+        },
       });
 
-      const data = await response.json();
-
-      if (!response.ok || data.error) {
+      if (data.error) {
         throw new Error(data.error || "Failed to generate recipe.");
       }
 
@@ -127,6 +167,22 @@ export default function RecipeScreen() {
       setRecipe(null);
       setShowRecipe(true);
       setShowInstructions(false);
+
+      // Save generated recipes to history
+      try {
+        await saveRecipeHistory({
+          ingredients: ingredients
+            .split(",")
+            .map((item) => item.trim())
+            .filter((item) => item.length > 0),
+          equipment: selectedEquipment,
+          recipes: data.recipes,
+        });
+
+        await loadRecipeHistory();
+      } catch (historyError) {
+        console.error("Failed to save recipe history:", historyError);
+      }
     } catch (error) {
       console.error("Recipe generation error:", error);
       showValidation(
@@ -150,26 +206,17 @@ export default function RecipeScreen() {
         .map((item) => item.trim())
         .filter((item) => item.length > 0);
 
-      const response = await fetch(`${API_BASE_URL}/adapt-recipe`, {
+      const data = await apiRequest("/adapt-recipe", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        body: {
           recipe: recipe,
           available_ingredients: availableIngredients,
           missing_ingredients: recipe.missing_ingredients.map(
             (item) => item.name,
           ),
           equipment: selectedEquipment,
-        }),
+        },
       });
-
-      const data = await response.json();
-
-      if (!response.ok || data.error) {
-        throw new Error(data.error || "Failed to adapt recipe.");
-      }
 
       if (!data.recipe) {
         throw new Error("No adapted recipe was returned.");
@@ -196,7 +243,12 @@ export default function RecipeScreen() {
       <SafeAreaView style={styles.container}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{
+            paddingBottom: 120,
+            width: "100%",
+            maxWidth: 1100,
+            alignSelf: "center",
+          }}
         >
           {/* Header */}
           <View style={styles.header}>
@@ -285,6 +337,16 @@ export default function RecipeScreen() {
 
           {/* Finish Button */}
           <Pressable
+            style={{
+              backgroundColor: "#D92727",
+              paddingHorizontal: 22,
+              paddingVertical: 12,
+              borderRadius: 2,
+              alignSelf: "flex-start",
+              width: 180,
+              marginTop: 10,
+              marginBottom: 10,
+            }}
             onPress={() => {
               console.log("FINISH BUTTON PRESSED");
               setShowInstructions(false);
@@ -292,7 +354,16 @@ export default function RecipeScreen() {
               setCurrentStep(1);
             }}
           >
-            <Text style={styles.generateButtonText}>Finish Cooking ✓</Text>
+            <Text
+              style={{
+                color: "#FFFFFF",
+                fontSize: 15,
+                fontWeight: "800",
+                letterSpacing: 0.5,
+              }}
+            >
+              FINISH COOKING →
+            </Text>
           </Pressable>
 
           <Text style={styles.footer}>
@@ -308,7 +379,12 @@ export default function RecipeScreen() {
       <SafeAreaView style={styles.container}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{
+            paddingBottom: 120,
+            width: "100%",
+            maxWidth: 1100,
+            alignSelf: "center",
+          }}
         >
           <View style={styles.topBar}>
             <View style={styles.brandRow}>
@@ -325,15 +401,17 @@ export default function RecipeScreen() {
                 setRecipe(null);
               }}
               style={{
-                backgroundColor: "#B9362B",
-                paddingVertical: 11,
-                paddingHorizontal: 18,
-                borderRadius: 12,
+                backgroundColor: "transparent",
+                paddingVertical: 8,
+                paddingHorizontal: 0,
+                borderRadius: 0,
                 alignSelf: "flex-start",
                 marginBottom: 10,
               }}
             >
-              <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>
+              <Text
+                style={{ color: "#252525", fontWeight: "700", fontSize: 14 }}
+              >
                 ← Back
               </Text>
             </Pressable>
@@ -362,19 +440,34 @@ export default function RecipeScreen() {
 
             <View
               style={{
-                backgroundColor: "#F7D9C8",
-                padding: 14,
-                borderRadius: 16,
+                backgroundColor: "#252525",
+                padding: 20,
+                borderRadius: 0,
                 marginTop: 20,
+                borderLeftWidth: 5,
+                borderLeftColor: "#D92727",
               }}
             >
               <Text
-                style={{ color: "#8D382C", fontWeight: "700", fontSize: 12 }}
+                style={{
+                  color: "#FFFFFF",
+                  fontWeight: "800",
+                  fontSize: 15,
+                  letterSpacing: 0.8,
+                }}
               >
-                ✨ FRESH FROM YOUR KITCHEN
+                YOUR INGREDIENTS, THREE IDEAS
               </Text>
-              <Text style={{ color: "#49382F", fontSize: 13, marginTop: 5 }}>
-                Your AI-generated recipes are ready to explore.
+
+              <Text
+                style={{
+                  color: "#D6D0C8",
+                  fontSize: 13,
+                  marginTop: 7,
+                  lineHeight: 20,
+                }}
+              >
+                Three AI-generated recipes are ready. Find your next favourite.
               </Text>
             </View>
           </View>
@@ -384,14 +477,18 @@ export default function RecipeScreen() {
               key={`${item.recipe_name}-${index}`}
               onPress={() => setRecipe(item)}
               style={{
-                backgroundColor: "#FFFDF8",
+                backgroundColor: "#FFFFFF",
                 marginHorizontal: 20,
                 marginBottom: 18,
                 padding: 20,
-                borderRadius: 22,
+                borderRadius: 0,
                 borderWidth: 1,
-                borderColor: "#F1DFD2",
-                elevation: 2,
+                borderColor: "#E5E5E5",
+                elevation: 3,
+                shadowColor: "#000000",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.12,
+                shadowRadius: 4,
               }}
             >
               <View
@@ -414,7 +511,12 @@ export default function RecipeScreen() {
                 </Text>
 
                 <Text
-                  style={{ color: "#4D6242", fontSize: 12, fontWeight: "600" }}
+                  style={{
+                    color: "#6eb548",
+                    fontSize: 12,
+                    fontWeight: "800",
+                    letterSpacing: 0.5,
+                  }}
                 >
                   ✨ AI PICK
                 </Text>
@@ -422,10 +524,10 @@ export default function RecipeScreen() {
 
               <Text
                 style={{
-                  color: "#302820",
-                  fontSize: 21,
+                  color: "#252525",
+                  fontSize: 23,
                   fontWeight: "800",
-                  marginBottom: 8,
+                  marginBottom: 10,
                 }}
               >
                 {item.recipe_name}
@@ -433,9 +535,9 @@ export default function RecipeScreen() {
 
               <Text
                 style={{
-                  color: "#766D62",
-                  fontSize: 13,
-                  lineHeight: 20,
+                  color: "#655D55",
+                  fontSize: 14,
+                  lineHeight: 21,
                   marginBottom: 18,
                 }}
               >
@@ -446,7 +548,7 @@ export default function RecipeScreen() {
                 <View
                   style={{
                     flex: 1,
-                    backgroundColor: "#FCE9DC",
+                    backgroundColor: "#c9b2ae",
                     padding: 13,
                     borderRadius: 14,
                   }}
@@ -454,15 +556,15 @@ export default function RecipeScreen() {
                   <Text style={{ fontSize: 18 }}>⏱</Text>
                   <Text
                     style={{
-                      color: "#302820",
-                      fontSize: 15,
+                      color: "#0e0801",
+                      fontSize: 17,
                       fontWeight: "700",
                       marginTop: 5,
                     }}
                   >
                     {item.cooking_time}
                   </Text>
-                  <Text style={{ color: "#766D62", fontSize: 11 }}>
+                  <Text style={{ color: "#514a42", fontSize: 13 }}>
                     Cooking time
                   </Text>
                 </View>
@@ -470,7 +572,7 @@ export default function RecipeScreen() {
                 <View
                   style={{
                     flex: 1,
-                    backgroundColor: "#EAF0E5",
+                    backgroundColor: "#FFF0B8",
                     padding: 13,
                     borderRadius: 14,
                   }}
@@ -478,15 +580,15 @@ export default function RecipeScreen() {
                   <Text style={{ fontSize: 18 }}>🍽️</Text>
                   <Text
                     style={{
-                      color: "#302820",
-                      fontSize: 15,
+                      color: "#000000",
+                      fontSize: 17,
                       fontWeight: "700",
                       marginTop: 5,
                     }}
                   >
                     {item.servings}
                   </Text>
-                  <Text style={{ color: "#766D62", fontSize: 11 }}>
+                  <Text style={{ color: "#766D62", fontSize: 13 }}>
                     Serving(s)
                   </Text>
                 </View>
@@ -507,10 +609,10 @@ export default function RecipeScreen() {
                   style={{
                     color:
                       item.missing_ingredients?.length > 0
-                        ? "#B9362B"
-                        : "#4D6242",
-                    fontSize: 12,
-                    fontWeight: "600",
+                        ? "#D97706"
+                        : "#5F8F46",
+                    fontSize: 13,
+                    fontWeight: "800",
                   }}
                 >
                   {item.missing_ingredients?.length > 0
@@ -536,7 +638,12 @@ export default function RecipeScreen() {
       <SafeAreaView style={styles.container}>
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 120 }}
+          contentContainerStyle={{
+            paddingBottom: 120,
+            width: "100%",
+            maxWidth: 1100,
+            alignSelf: "center",
+          }}
         >
           <View style={styles.topBar}>
             <View style={styles.brandRow}>
@@ -550,16 +657,18 @@ export default function RecipeScreen() {
           <Pressable
             onPress={() => setRecipe(null)}
             style={{
-              backgroundColor: "#B9362B",
-              paddingVertical: 12,
-              paddingHorizontal: 18,
-              borderRadius: 12,
+              backgroundColor: "transparent",
+              paddingVertical: 8,
+              paddingHorizontal: 0,
+              borderRadius: 0,
               alignSelf: "flex-start",
               marginLeft: 15,
               marginBottom: 18,
             }}
           >
-            <Text style={{ color: "#FFFFFF", fontWeight: "600" }}>← Back</Text>
+            <Text style={{ color: "#252525", fontWeight: "700", fontSize: 14 }}>
+              ← Back
+            </Text>
           </Pressable>
 
           <View style={styles.header}>
@@ -612,30 +721,68 @@ export default function RecipeScreen() {
 
             {recipe.missing_ingredients?.length > 0 ? (
               <>
-                <Text style={styles.description}>
+                <Text
+                  style={{
+                    color: "#151414",
+                    fontSize: 15,
+                    lineHeight: 22,
+                  }}
+                >
                   These ingredients are missing from your kitchen:
                 </Text>
 
                 {recipe.missing_ingredients.map((item, index) => (
                   <View key={index} style={{ marginBottom: 14 }}>
-                    <Text style={styles.ingredientName}>{item.name}</Text>
+                    <Text
+                      style={{
+                        color: "#D92727",
+                        fontSize: 15,
+                        fontWeight: "800",
+                        marginBottom: 5,
+                      }}
+                    >
+                      {item.name}
+                    </Text>
 
                     {item.substitute && item.substitute !== "None" && (
-                      <Text style={styles.description}>
+                      <Text
+                        style={{
+                          color: "#A45B18",
+                          fontSize: 15,
+                          fontWeight: "700",
+                          lineHeight: 22,
+                        }}
+                      >
                         Suggested substitute: {item.substitute}
                       </Text>
                     )}
 
-                    <Text style={styles.description}>
+                    <Text
+                      style={{
+                        color: item.optional ? "#287A4B" : "#D92727",
+                        fontSize: 14,
+                        fontWeight: "800",
+                        marginTop: 4,
+                      }}
+                    >
                       {item.optional
-                        ? "Optional ingredient"
-                        : "Required ingredient"}
+                        ? "● Optional ingredient"
+                        : "● Required ingredient"}
                     </Text>
                   </View>
                 ))}
 
                 <Pressable
-                  style={styles.generateButton}
+                  style={{
+                    backgroundColor: "#D92727",
+                    paddingHorizontal: 22,
+                    paddingVertical: 12,
+                    borderRadius: 8,
+                    alignSelf: "center",
+                    width: 180,
+                    marginTop: 10,
+                    marginBottom: 10,
+                  }}
                   onPress={handleAdaptRecipe}
                   disabled={isAdapting}
                 >
@@ -673,7 +820,16 @@ export default function RecipeScreen() {
           </View>
 
           <Pressable
-            style={styles.generateButton}
+            style={{
+              backgroundColor: "#D92727",
+              paddingHorizontal: 22,
+              paddingVertical: 12,
+              borderRadius: 8,
+              alignSelf: "center",
+              width: 180,
+              marginTop: 10,
+              marginBottom: 10,
+            }}
             onPress={() => {
               setShowInstructions(false);
               setShowRecipe(false);
@@ -698,7 +854,12 @@ export default function RecipeScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 120 }}
+        contentContainerStyle={{
+          paddingBottom: 120,
+          width: "100%",
+          maxWidth: 1100,
+          alignSelf: "center",
+        }}
       >
         {/* Top Bar */}
         <View style={styles.topBar}>
@@ -783,7 +944,16 @@ export default function RecipeScreen() {
             </View>
 
             <Pressable
-              style={styles.generateButton}
+              style={{
+                ...styles.generateButton,
+                width: "auto",
+                alignSelf: "flex-end",
+                paddingHorizontal: 20,
+                paddingVertical: 12,
+                borderRadius: 8,
+                marginTop: 8,
+                marginRight: 16,
+              }}
               onPress={() => {
                 if (ingredients.trim() === "") {
                   showValidation("Please enter your ingredients first! 🥬");
@@ -795,6 +965,42 @@ export default function RecipeScreen() {
             >
               <Text style={styles.generateButtonText}>Next →</Text>
             </Pressable>
+
+            {/* Recipe History */}
+            <View style={styles.historySection}>
+              <Text style={styles.historyTitle}>Recipe History</Text>
+              <Text style={styles.historyDescription}>
+                Revisit your previously generated recipes.
+              </Text>
+
+              {isHistoryLoading ? (
+                <Text style={styles.historyEmpty}>Loading history...</Text>
+              ) : history.length === 0 ? (
+                <Text style={styles.historyEmpty}>
+                  No recipe history yet. Generate your first recipe!
+                </Text>
+              ) : (
+                history.map((item) => (
+                  <Pressable
+                    key={item.id}
+                    style={styles.historyCard}
+                    onPress={() => handleOpenHistory(item)}
+                  >
+                    <Text style={styles.historyCardTitle}>
+                      {item.recipes[0]?.recipe_name || "Saved Recipes"}
+                    </Text>
+
+                    <Text style={styles.historyCardIngredients}>
+                      Ingredients: {item.ingredients.join(", ")}
+                    </Text>
+
+                    <Text style={styles.historyCardDate}>
+                      {new Date(item.created_at).toLocaleDateString()}
+                    </Text>
+                  </Pressable>
+                ))
+              )}
+            </View>
           </>
         )}
 
@@ -850,15 +1056,22 @@ export default function RecipeScreen() {
               style={{
                 flexDirection: "row",
                 gap: 12,
-                justifyContent: "center",
-                paddingHorizontal: 35,
+                justifyContent: "space-between",
+                alignItems: "center",
+                paddingHorizontal: 16,
               }}
             >
               <Pressable
-                style={[
-                  styles.generateButton,
-                  { width: 105, backgroundColor: "#EBE1D6" },
-                ]}
+                style={{
+                  ...styles.generateButton,
+                  width: "auto",
+                  alignSelf: "auto",
+                  paddingHorizontal: 20,
+                  paddingVertical: 12,
+                  borderRadius: 8,
+                  marginTop: 8,
+                  backgroundColor: "#EBE1D6",
+                }}
                 onPress={() => setCurrentStep(1)}
               >
                 <Text style={[styles.generateButtonText, { color: "#292421" }]}>
@@ -867,7 +1080,15 @@ export default function RecipeScreen() {
               </Pressable>
 
               <Pressable
-                style={[styles.generateButton, { flex: 155 }]}
+                style={{
+                  ...styles.generateButton,
+                  width: "auto",
+                  alignSelf: "auto",
+                  paddingHorizontal: 20,
+                  paddingVertical: 12,
+                  borderRadius: 8,
+                  marginTop: 8,
+                }}
                 onPress={() => {
                   if (selectedEquipment.length === 0) {
                     showValidation(
@@ -981,8 +1202,8 @@ const styles = StyleSheet.create({
   },
 
   description: {
-    fontSize: 12,
-    color: "#92998E",
+    fontSize: 15,
+    color: "#2f302f",
     marginTop: 5,
   },
   stepsContainer: {
@@ -1072,9 +1293,10 @@ const styles = StyleSheet.create({
   selectedOptionText: {
     color: "#E5EBDD",
   },
+
   generateButton: {
-    backgroundColor: "#B9362B",
-    borderRadius: 15,
+    backgroundColor: "#D92727",
+    borderRadius: 0,
     paddingVertical: 16,
     paddingHorizontal: 20,
     alignItems: "center",
@@ -1088,6 +1310,7 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "bold",
+    letterSpacing: 0.3,
   },
 
   footer: {
@@ -1512,5 +1735,50 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "bold",
+  },
+  historySection: {
+    marginTop: 28,
+    marginBottom: 20,
+    paddingHorizontal: 16,
+  },
+  historyTitle: {
+    fontSize: 20,
+    fontWeight: "bold",
+    color: "#292421",
+    marginBottom: 6,
+  },
+  historyDescription: {
+    fontSize: 13,
+    color: "#655850",
+    marginBottom: 15,
+  },
+  historyEmpty: {
+    fontSize: 13,
+    color: "#879080",
+    textAlign: "center",
+    paddingVertical: 20,
+  },
+  historyCard: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    padding: 16,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#E8CFC1",
+  },
+  historyCardTitle: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#B9362B",
+    marginBottom: 6,
+  },
+  historyCardIngredients: {
+    fontSize: 13,
+    color: "#655850",
+    marginBottom: 6,
+  },
+  historyCardDate: {
+    fontSize: 11,
+    color: "#879080",
   },
 });
