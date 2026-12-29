@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text } from 'react-native';
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
@@ -39,7 +40,7 @@ export default function LoginScreen({ navigation, route }) {
 
   return (
     <Screen edges={['top', 'bottom']}>
-      <Text style={styles.logo}>Munchi</Text>
+      <MunchiHeader stacked />
       <Text style={styles.subtitle}>Discounted campus food, near you.</Text>
 
       <MessageBanner type="success" message={!submitError ? successMessage : null} />
@@ -85,13 +86,6 @@ export default function LoginScreen({ navigation, route }) {
 }
 
 const styles = StyleSheet.create({
-  logo: {
-    fontSize: 40,
-    fontWeight: '800',
-    color: colors.primary,
-    textAlign: 'center',
-    marginTop: spacing.xl,
-  },
   subtitle: {
     fontSize: 15,
     color: colors.textMuted,

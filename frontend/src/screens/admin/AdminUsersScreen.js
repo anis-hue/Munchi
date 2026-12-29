@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
@@ -178,7 +179,7 @@ export default function AdminUsersScreen({ navigation, header }) {
   }
 
   return (
-    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} wide>
+    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} top={header ? <MunchiHeader /> : null} wide>
       {header}
       <FormInput
         label="Search by name or email"

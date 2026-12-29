@@ -5,6 +5,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import MessageBanner from '../../components/MessageBanner';
 import PrimaryButton from '../../components/PrimaryButton';
 import SectionCard from '../../components/profile/SectionCard';
@@ -123,7 +124,7 @@ export default function ShopPerformanceScreen({ navigation }) {
   const shopNames = data?.shops.map((shop) => shop.name).join(', ');
 
   return (
-    <Screen edges={['top', 'bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={['top', 'bottom']} top={<MunchiHeader />} wide onRefresh={handleRefresh} refreshing={refreshing}>
       <PageHeader title="Shop Performance" subtitle={shopNames || 'Your sales and earnings on Munchi'} />
       <MessageBanner type="error" message={error} />
       {error && !data ? <PrimaryButton title="Try again" variant="secondary" onPress={reload} /> : null}
