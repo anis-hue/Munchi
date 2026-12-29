@@ -16,6 +16,7 @@ export default function Screen({
   edges = ["bottom"],
   onRefresh,
   refreshing = false,
+  wide = false,
 }) {
   return (
     <SafeAreaView style={styles.safeArea} edges={edges}>
@@ -25,7 +26,7 @@ export default function Screen({
       >
         <ScrollView
           style={{ flex: 1, minHeight: 0 }}
-          contentContainerStyle={styles.content}
+          contentContainerStyle={[styles.content, wide && styles.contentWide]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             onRefresh ? (
@@ -55,4 +56,6 @@ const styles = StyleSheet.create({
     maxWidth: 480, // keeps forms readable on tablets and web
     alignSelf: "center",
   },
+  // Opt-in for pages that show better across the full window (e.g. deal detail).
+  contentWide: { maxWidth: 1080 },
 });
