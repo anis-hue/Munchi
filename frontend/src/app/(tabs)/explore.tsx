@@ -131,6 +131,7 @@ export default function RecipeScreen() {
     setRecipe(null);
 
     try {
+      // apiRequest sends the login token, which the backend requires.
       const data = await apiRequest("/generate-recipe", {
         method: "POST",
         body: {
@@ -204,6 +205,10 @@ export default function RecipeScreen() {
           equipment: selectedEquipment,
         },
       });
+
+      if (data.error) {
+        throw new Error(data.error || "Failed to adapt recipe.");
+      }
 
       if (!data.recipe) {
         throw new Error("No adapted recipe was returned.");

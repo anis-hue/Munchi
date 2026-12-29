@@ -5,6 +5,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 
 // Reuse the existing Deal Details screen.
 import DealDetailScreen from "../screens/deals/DealDetailScreen";
+import { useAppNavigation } from "../lib/useAppNavigation";
 
 export default function DealDetailRoute() {
   // Get the deal ID passed from the Discover screen.
@@ -12,6 +13,7 @@ export default function DealDetailRoute() {
 
   // Get Expo Router navigation functions.
   const router = useRouter();
+  const appNavigation = useAppNavigation();
 
   // Pass the deal ID using the route structure
   // expected by the existing DealDetailScreen.
@@ -37,7 +39,12 @@ export default function DealDetailRoute() {
             vendorName: String(screenParams?.vendorName ?? ""),
           },
         });
+        return;
       }
+
+      // Every other screen (e.g. DealForm from "Edit deal") uses the shared
+      // screen-to-route list, which can also pass whole objects like the deal.
+      appNavigation.navigate(screen, screenParams);
     },
 
     // Return to the previous screen.
