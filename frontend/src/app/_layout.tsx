@@ -8,7 +8,8 @@ import {
   useSegments,
 } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useColorScheme } from "react-native";
+import { useColorScheme, Pressable } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
@@ -60,6 +61,26 @@ function AuthGuard() {
 
   if (initializing) return null;
 
+  // The native back arrow only appears when there is history to go back to,
+  // so a page opened directly (reload or typed URL) had no way out. This
+  // arrow goes back when it can, and otherwise opens the home tab.
+  const headerBackButton = () => (
+    <Pressable
+      accessibilityLabel="Go back"
+      hitSlop={8}
+      onPress={() => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace("/(tabs)");
+        }
+      }}
+      style={{ paddingRight: 12 }}
+    >
+      <Ionicons name="arrow-back" size={24} color={colors.primary} />
+    </Pressable>
+  );
+
   // A Stack (not a Slot) so screens slide in, iOS swipe-back works and the
   // screens listed above get a header with a back arrow.
   // RoleGate checks every route, so typed URLs respect the role too.
@@ -76,7 +97,11 @@ function AuthGuard() {
       }}
     >
       {Object.entries(HEADER_TITLES).map(([name, title]) => (
-        <Stack.Screen key={name} name={name} options={{ headerShown: true, title }} />
+        <Stack.Screen
+          key={name}
+          name={name}
+          options={{ headerShown: true, title, headerLeft: headerBackButton }}
+        />
       ))}
     </Stack>
   );

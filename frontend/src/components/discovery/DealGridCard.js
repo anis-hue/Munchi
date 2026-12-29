@@ -11,7 +11,7 @@ import { colors, spacing } from "../../theme";
 
 const STOCK_GREEN = "#345D3D";
 
-export default function DealGridCard({ deal, onPressDeal }) {
+export default function DealGridCard({ deal, onPressDeal, imageAspectRatio = 1 }) {
   const vendor = deal.vendor;
   const discount = Math.round(Number(deal.discount_pct || 0));
   const distanceLabel =
@@ -52,8 +52,10 @@ export default function DealGridCard({ deal, onPressDeal }) {
         pressed && styles.cardPressed,
       ]}
     >
-      <View style={styles.imageBox}>
-        <DealImage uri={deal.image_url} category={deal.category} height="100%" />
+      <View style={[styles.imageBox, { aspectRatio: imageAspectRatio }]}>
+        <View style={StyleSheet.absoluteFill}>
+          <DealImage uri={deal.image_url} category={deal.category} height="100%" />
+        </View>
 
         {deal.student_only ? (
           <View style={styles.studentBadge}>
