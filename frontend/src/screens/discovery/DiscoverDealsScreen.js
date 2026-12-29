@@ -27,7 +27,8 @@ import {
   detectUserLocation,
 } from "../../services/locationService";
 import { colors, spacing } from "../../theme";
-import { isHalalDeal } from "../../lib/preferences";
+import { useAuth } from "../../context/AuthContext";
+import { isHalalDeal, sortByPreferences } from "../../lib/preferences";
 
 // Special tab, shown next to "All": lists only halal deals. It is not a real category.
 const HALAL_TAB = "__halal__";
@@ -46,6 +47,10 @@ const SORT_OPTIONS = [
   { value: "discount_desc", label: "Best discount" },
   { value: "expiry_asc", label: "Expiring soon" },
 ];
+
+// Default order for users with saved food preferences: matching deals first,
+// nearest first among equal matches. Done in the app, not on the server.
+const FOR_YOU_SORT = "for_you";
 
 // Quick filter pills shown next to the results count (list view).
 const QUICK_FILTERS = [
@@ -100,7 +105,17 @@ export default function DiscoverDealsScreen({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [maxDistanceKm, setMaxDistanceKm] = useState(null);
   const [selectedCategory, setSelectedCategory] = useState(null);
-  const [sortBy, setSortBy] = useState("distance");
+  // null until the user picks an order themselves.
+  const [pickedSort, setPickedSort] = useState(null);
+  const { profile } = useAuth();
+  const preferences = profile?.preferences;
+  const hasPreferences = Boolean(preferences?.length);
+  const defaultSort = hasPreferences ? FOR_YOU_SORT : "distance";
+  const sortBy = pickedSort ?? defaultSort;
+  const serverSort = sortBy === FOR_YOU_SORT ? "distance" : sortBy;
+  const sortOptions = hasPreferences
+    ? [{ value: FOR_YOU_SORT, label: "For you" }, ...SORT_OPTIONS]
+    : SORT_OPTIONS;
 
   const [categories, setCategories] = useState([]);
   const [deals, setDeals] = useState([]);
@@ -166,7 +181,7 @@ export default function DiscoverDealsScreen({
           selectedCategory && selectedCategory !== HALAL_TAB
             ? selectedCategory
             : undefined,
-        sort_by: sortBy,
+        sort_by: serverSort,
       }),
       discoverVendors({
         ...gpsParams,
@@ -180,7 +195,7 @@ export default function DiscoverDealsScreen({
       deals: dealsData.deals || [],
       vendors: vendorsData.vendors || [],
     };
-  }, [userLocation, maxDistanceKm, debouncedSearch, selectedCategory, sortBy]);
+  }, [userLocation, maxDistanceKm, debouncedSearch, selectedCategory, serverSort]);
 
   useEffect(() => {
     if (locationLoading) return undefined;
@@ -229,24 +244,26 @@ export default function DiscoverDealsScreen({
     [],
   );
 
-  // Deals after the quick filters (Halal, Under RM5, Vegetarian).
-  const visibleDeals = useMemo(
-    () =>
-      deals.filter(
-        (deal) =>
-          matchesQuickFilters(deal, quickFilters) &&
-          (selectedCategory !== HALAL_TAB || isHalalDeal(deal)),
-      ),
-    [deals, quickFilters, selectedCategory],
-  );
+  // Deals after the quick filters (Halal, Under RM5, Vegetarian). In "For you"
+  // order, deals matching the saved food preferences move up; none are hidden.
+  const visibleDeals = useMemo(() => {
+    const filtered = deals.filter(
+      (deal) =>
+        matchesQuickFilters(deal, quickFilters) &&
+        (selectedCategory !== HALAL_TAB || isHalalDeal(deal)),
+    );
+    return sortBy === FOR_YOU_SORT
+      ? sortByPreferences(filtered, preferences)
+      : filtered;
+  }, [deals, quickFilters, selectedCategory, sortBy, preferences]);
 
   // Counts every active filter, including sort, distance and quick pills.
   const activeFilterCount = useMemo(() => {
     const quickCount = QUICK_FILTERS.filter((f) => quickFilters[f.key]).length;
     return (
-      (sortBy !== "distance" ? 1 : 0) + (maxDistanceKm ? 1 : 0) + quickCount
+      (sortBy !== defaultSort ? 1 : 0) + (maxDistanceKm ? 1 : 0) + quickCount
     );
-  }, [sortBy, maxDistanceKm, quickFilters]);
+  }, [sortBy, defaultSort, maxDistanceKm, quickFilters]);
 
   const handleOpenDeal = useCallback(
     (deal) => {
@@ -463,9 +480,9 @@ export default function DiscoverDealsScreen({
           <View style={styles.filterPanel}>
             <Text style={styles.panelLabel}>Sort deals by</Text>
             <FilterChips
-              options={SORT_OPTIONS}
+              options={sortOptions}
               value={sortBy}
-              onChange={setSortBy}
+              onChange={setPickedSort}
             />
           </View>
         ) : null}

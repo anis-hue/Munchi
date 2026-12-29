@@ -2,14 +2,17 @@
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AuthProvider } from './src/context/AuthContext';
 import DiscoveryPreviewNavigator from './src/navigation/DiscoveryPreviewNavigator';
 
 export default function DiscoveryPreviewApp() {
   return (
     <SafeAreaProvider>
-      <NavigationContainer>
-        <DiscoveryPreviewNavigator />
-      </NavigationContainer>
+      <AuthProvider>
+        <NavigationContainer>
+          <DiscoveryPreviewNavigator />
+        </NavigationContainer>
+      </AuthProvider>
       <StatusBar style="dark" />
     </SafeAreaProvider>
   );

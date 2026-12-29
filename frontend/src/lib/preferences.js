@@ -1,7 +1,8 @@
 // Food preferences: the chip groups shown on the picker screen, and the rules
 // that decide whether a deal matches a chosen preference.
 //
-// Matching never hides a deal. Browse Deals only sorts matching deals first.
+// Matching never hides a deal. Explore ("For you" order) and Browse Deals only
+// sort matching deals first.
 //
 // Honest limits:
 //   * Deals have no field for "no pork / lard", "dairy-free" or "supper", so
@@ -121,11 +122,20 @@ export function matchedPreferences(deal, preferences) {
   return (preferences || []).filter((key) => dealMatchesPreference(deal, key));
 }
 
-// Stable sort: deals with more matches come first, the rest keep their order.
+const DIETARY_KEYS = PREFERENCE_GROUPS.find((group) => group.title === 'Dietary').options.map(
+  (option) => option.key
+);
+
+// Stable sort: deals matching more dietary picks (e.g. halal) come first, then
+// deals with more matches overall. The rest keep their order.
 export function sortByPreferences(deals, preferences) {
   if (!preferences || preferences.length === 0) return deals;
   return deals
-    .map((deal, index) => ({ deal, index, score: matchedPreferences(deal, preferences).length }))
-    .sort((a, b) => b.score - a.score || a.index - b.index)
+    .map((deal, index) => {
+      const matches = matchedPreferences(deal, preferences);
+      const dietary = matches.filter((key) => DIETARY_KEYS.includes(key)).length;
+      return { deal, index, dietary, score: matches.length };
+    })
+    .sort((a, b) => b.dietary - a.dietary || b.score - a.score || a.index - b.index)
     .map((entry) => entry.deal);
 }

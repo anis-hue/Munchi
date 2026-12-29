@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from google import genai
@@ -15,6 +15,7 @@ BACKEND_DIR = str(Path(__file__).resolve().parent)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+from dependencies.auth import get_current_user
 from routers import admin, deals, discovery, redemptions, users, verification
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
@@ -68,6 +69,7 @@ app.include_router(redemptions.router, prefix="/redemptions", tags=["Redemptions
 
 
 # AI Recipe Maker
+# Login is required: every call uses our Gemini quota.
 class RecipeRequest(BaseModel):
     ingredients: list[str]
     equipment: list[str]
@@ -95,7 +97,7 @@ def test_gemini():
     return {"message": "Gemini client is connected!"}
 
 
-@app.post("/generate-recipe")
+@app.post("/generate-recipe", dependencies=[Depends(get_current_user)])
 def generate_recipe(request: RecipeRequest):
     if client is None:
         return {"error": "Gemini API key not found"}
@@ -173,7 +175,7 @@ Return ONLY valid JSON. Do not include Markdown code blocks or explanations.
             "error": "Something went wrong while generating your recipe. Please try again."
         }
 
-@app.post("/adapt-recipe")
+@app.post("/adapt-recipe", dependencies=[Depends(get_current_user)])
 def adapt_recipe(request: AdaptRecipeRequest):
     if client is None:
         return {"error": "Gemini API key not found"}

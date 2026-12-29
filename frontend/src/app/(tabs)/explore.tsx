@@ -8,7 +8,7 @@ import {
   Modal,
 } from "react-native";
 import { useState } from "react";
-import { API_BASE_URL } from "../../lib/api";
+import { apiRequest } from "../../lib/api";
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Rect, Path } from "react-native-svg";
 
@@ -99,23 +99,19 @@ export default function RecipeScreen() {
     setRecipe(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/generate-recipe`, {
+      // apiRequest sends the login token, which the backend requires.
+      const data = await apiRequest("/generate-recipe", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        body: {
           ingredients: ingredients
             .split(",")
             .map((item) => item.trim())
             .filter((item) => item.length > 0),
           equipment: selectedEquipment,
-        }),
+        },
       });
 
-      const data = await response.json();
-
-      if (!response.ok || data.error) {
+      if (data.error) {
         throw new Error(data.error || "Failed to generate recipe.");
       }
 
@@ -150,24 +146,19 @@ export default function RecipeScreen() {
         .map((item) => item.trim())
         .filter((item) => item.length > 0);
 
-      const response = await fetch(`${API_BASE_URL}/adapt-recipe`, {
+      const data = await apiRequest("/adapt-recipe", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
+        body: {
           recipe: recipe,
           available_ingredients: availableIngredients,
           missing_ingredients: recipe.missing_ingredients.map(
             (item) => item.name,
           ),
           equipment: selectedEquipment,
-        }),
+        },
       });
 
-      const data = await response.json();
-
-      if (!response.ok || data.error) {
+      if (data.error) {
         throw new Error(data.error || "Failed to adapt recipe.");
       }
 
