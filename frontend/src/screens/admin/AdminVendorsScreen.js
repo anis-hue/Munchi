@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
@@ -94,7 +95,7 @@ export default function AdminVendorsScreen({ navigation, header, initialFilter =
   }
 
   return (
-    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} top={header ? <MunchiHeader /> : null} wide onRefresh={handleRefresh} refreshing={refreshing}>
       {header}
       <FormInput
         label="Search shops"

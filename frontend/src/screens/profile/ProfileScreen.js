@@ -83,7 +83,7 @@ export default function ProfileScreen({ navigation, route }) {
 
   if (!profile) {
     return (
-      <Screen edges={SAFE_EDGES}>
+      <Screen edges={SAFE_EDGES} top={<MunchiHeader />}>
         {profileError ? (
           <>
             <MessageBanner type="error" message={profileError} />
@@ -111,8 +111,6 @@ export default function ProfileScreen({ navigation, route }) {
       <MessageBanner type="error" message={profileError} />
     </>
   );
-
-  const brand = isStudent ? <MunchiHeader /> : null;
 
   const header = (
     <ProfileHeader
@@ -201,7 +199,7 @@ export default function ProfileScreen({ navigation, route }) {
 
   if (wide) {
     return (
-      <Screen edges={SAFE_EDGES} top={brand} wide onRefresh={onRefresh} refreshing={refreshing}>
+      <Screen edges={SAFE_EDGES} top={<MunchiHeader />} wide onRefresh={onRefresh} refreshing={refreshing}>
         {messages}
         <Columns flex={desktop ? [1, 2] : [2, 3]}>
           <View key="side">
@@ -230,7 +228,7 @@ export default function ProfileScreen({ navigation, route }) {
   }
 
   return (
-    <Screen edges={SAFE_EDGES} top={brand} onRefresh={onRefresh} refreshing={refreshing}>
+    <Screen edges={SAFE_EDGES} top={<MunchiHeader />} onRefresh={onRefresh} refreshing={refreshing}>
       {messages}
       {header}
       {impactAndRewards}

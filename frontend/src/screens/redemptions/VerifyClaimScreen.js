@@ -1,28 +1,24 @@
 // Verify claim (vendor and admin): used at the counter.
-// Main method: type the student's 4-digit code (works in the browser too).
-// Extra method on phones (Expo Go): scan the student's QR code.
+// Scan the customer's QR code (see components/QrScanner.js), or type their
+// 4-digit code when there is no camera or no permission.
 // A successful verification takes 1 off the deal's stock.
 import { useEffect, useState } from 'react';
-import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { StyleSheet, Text, TextInput, View } from 'react-native';
 import Screen from '../../components/Screen';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
+import QrScanner from '../../components/QrScanner';
 import { apiRequest } from '../../lib/api';
 import { colors, spacing } from '../../theme';
-
-const CAMERA_SUPPORTED = Platform.OS !== 'web';
 
 export default function VerifyClaimScreen() {
   const [vendors, setVendors] = useState([]);
   const [vendorId, setVendorId] = useState(null);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [scanning, setScanning] = useState(false);
   const [result, setResult] = useState(null);
   const [error, setError] = useState(null);
-  const [permission, requestPermission] = useCameraPermissions();
 
   useEffect(() => {
     apiRequest('/deals/vendors?mine=true')
@@ -69,24 +65,9 @@ export default function VerifyClaimScreen() {
     verify({ backup_code: code });
   }
 
-  function handleBarcode({ data }) {
-    // Ignore repeat reads while a verification is already running.
-    if (busy || !scanning) return;
-    setScanning(false);
-    verify({ qr_token: data });
-  }
-
-  async function startScanning() {
+  function clearMessages() {
     setError(null);
     setResult(null);
-    if (!permission?.granted) {
-      const response = await requestPermission();
-      if (!response.granted) {
-        setError('Camera permission is needed to scan QR codes. You can still type the 4-digit code.');
-        return;
-      }
-    }
-    setScanning(true);
   }
 
   return (
@@ -110,7 +91,17 @@ export default function VerifyClaimScreen() {
       ) : null}
 
       <View style={styles.card}>
-        <Text style={styles.heading}>Enter the 4-digit code</Text>
+        <Text style={styles.heading}>Scan the QR code</Text>
+        <QrScanner
+          key={vendorId} // changing shop closes the camera, so a scan never goes to the wrong one
+          disabled={busy || !vendorId}
+          onStart={clearMessages}
+          onScan={(token) => verify({ qr_token: token })}
+        />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.heading}>Or enter the 4-digit code</Text>
         <TextInput
           style={styles.codeInput}
           value={code}
@@ -129,31 +120,6 @@ export default function VerifyClaimScreen() {
           onPress={handleSubmitCode}
         />
       </View>
-
-      {CAMERA_SUPPORTED ? (
-        <View style={styles.card}>
-          <Text style={styles.heading}>Or scan the QR code</Text>
-          {scanning ? (
-            <View style={styles.cameraBox}>
-              <CameraView
-                style={styles.camera}
-                facing="back"
-                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={handleBarcode}
-              />
-            </View>
-          ) : null}
-          {scanning ? (
-            <PrimaryButton title="Stop scanning" variant="secondary" onPress={() => setScanning(false)} />
-          ) : (
-            <PrimaryButton title="Scan QR" variant="secondary" disabled={busy} onPress={startScanning} />
-          )}
-        </View>
-      ) : (
-        <Text style={styles.note}>
-          QR scanning works in Expo Go on a phone. In the browser, use the 4-digit code.
-        </Text>
-      )}
     </Screen>
   );
 }
@@ -188,12 +154,4 @@ const styles = StyleSheet.create({
   },
   successTitle: { fontSize: 18, fontWeight: '800', color: colors.success },
   successText: { fontSize: 15, color: colors.text, marginTop: 4 },
-  cameraBox: {
-    height: 260,
-    borderRadius: 12,
-    overflow: 'hidden',
-    marginBottom: spacing.sm,
-  },
-  camera: { flex: 1 },
-  note: { fontSize: 13, color: colors.textMuted, lineHeight: 19 },
 });

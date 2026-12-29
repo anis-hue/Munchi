@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FormInput from '../../components/FormInput';
@@ -165,7 +166,7 @@ export default function ManageDealsScreen({ navigation, route, header = null }) 
   const vendorNeedsOwner = !loading && !isAdmin && vendors.length === 0;
 
   return (
-    <Screen edges={['top', 'bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={['top', 'bottom']} top={<MunchiHeader />} wide onRefresh={handleRefresh} refreshing={refreshing}>
       {header ?? <PageHeader title="My Listing" subtitle="Add deals, change prices and discounts, and update availability" />}
       <MessageBanner type="success" message={successMessage} />
       <MessageBanner type="error" message={error} />

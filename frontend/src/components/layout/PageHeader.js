@@ -1,4 +1,4 @@
-// Title at the top of a vendor or admin tab (tabs have no header bar).
+// Title of a vendor or admin tab, below the Munchi logo (MunchiHeader).
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, spacing } from '../../theme';
 

@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import FormInput from '../../components/FormInput';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
@@ -138,7 +139,7 @@ export default function AdminVerificationsScreen({ header }) {
   }
 
   return (
-    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} wide>
+    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} top={header ? <MunchiHeader /> : null} wide>
       {header}
       <FilterChips options={STATUS_TABS} value={statusTab} onChange={changeTab} />
 

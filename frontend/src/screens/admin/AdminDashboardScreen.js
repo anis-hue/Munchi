@@ -7,6 +7,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { useFocusEffect } from 'expo-router'; // Expo Router's own copy: the @react-navigation one finds no navigator here
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
@@ -70,7 +71,7 @@ export default function AdminDashboardScreen({ navigation }) {
   const rangeLabel = RANGE_OPTIONS.find((option) => option.value === days)?.label.toLowerCase();
 
   return (
-    <Screen edges={['top', 'bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={['top', 'bottom']} top={<MunchiHeader />} wide onRefresh={handleRefresh} refreshing={refreshing}>
       <PageHeader title="Dashboard" subtitle="The whole Munchi platform at a glance" />
       <MessageBanner type="error" message={error} />
       {error && !data ? <PrimaryButton title="Try again" variant="secondary" onPress={reload} /> : null}

@@ -6,6 +6,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import Screen from '../../components/Screen';
+import MunchiHeader from '../../components/MunchiHeader';
 import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
@@ -61,10 +62,10 @@ export default function VendorOrdersScreen({ navigation }) {
   });
 
   return (
-    <Screen edges={['top', 'bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={['top', 'bottom']} top={<MunchiHeader />} wide onRefresh={handleRefresh} refreshing={refreshing}>
       <PageHeader title="Orders Received" subtitle="Ask the customer for their QR or 4-digit code to complete an order" />
       <View style={styles.verify}>
-        <PrimaryButton title="Verify a customer's code" onPress={() => navigation.navigate('VerifyClaim')} />
+        <PrimaryButton title="Scan or enter a customer's code" onPress={() => navigation.navigate('VerifyClaim')} />
       </View>
       <FilterChips options={options} value={filter} onChange={setFilter} />
       <MessageBanner type="error" message={error} />

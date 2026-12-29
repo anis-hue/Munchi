@@ -1,61 +1,61 @@
 import { Image } from 'expo-image';
 import * as SplashScreen from 'expo-splash-screen';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Dimensions, StyleSheet, View } from 'react-native';
-import Animated, { Easing, Keyframe } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import Animated, {
+  Easing,
+  Keyframe,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+
+import { MunchiLogo } from '@/components/MunchiHeader';
+import { useAuth } from '@/context/AuthContext';
+import { colors } from '@/theme';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
 const DURATION = 600;
 
+// The red Munchi screen shown while the app starts. Expo Go cannot show the
+// splash screen from app.json, so this draws the same one inside the app. It
+// stays until the saved login is loaded, and long enough for the logo to be seen.
+const MIN_SPLASH_MS = 1200;
+const FADE_MS = 400;
+
 export function AnimatedSplashOverlay() {
-  const [animate, setAnimate] = useState(false);
+  const { initializing } = useAuth();
+  const [minTimePassed, setMinTimePassed] = useState(false);
   const [visible, setVisible] = useState(true);
+  const opacity = useSharedValue(1);
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: opacity.get() }));
+  const done = minTimePassed && !initializing;
+
+  useEffect(() => {
+    const timer = setTimeout(() => setMinTimePassed(true), MIN_SPLASH_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!done) return undefined;
+    opacity.set(withTiming(0, { duration: FADE_MS }));
+    // A timer, not the animation's callback, so the screen can never get stuck.
+    const timer = setTimeout(() => setVisible(false), FADE_MS);
+    return () => clearTimeout(timer);
+  }, [done, opacity]);
 
   if (!visible) return null;
 
-  const splashKeyframe = new Keyframe({
-    0: {
-      transform: [{ scale: 1 }],
-      opacity: 1,
-    },
-    20: {
-      opacity: 1,
-    },
-    70: {
-      opacity: 0,
-      easing: Easing.elastic(0.7),
-    },
-    100: {
-      opacity: 0,
-      transform: [{ scale: 1 }],
-      easing: Easing.elastic(0.7),
-    },
-  });
-
-  const image = <Image style={styles.image} source={require('@/assets/images/expo-logo.png')} />;
-
-  return animate ? (
+  return (
     <Animated.View
-      entering={splashKeyframe.duration(DURATION).withCallback((finished) => {
-        'worklet';
-        if (finished) {
-          scheduleOnRN(setVisible, false);
-        }
-      })}
-      style={styles.splashOverlay}>
-      {image}
-    </Animated.View>
-  ) : (
-    <View
       onLayout={() => {
-        SplashScreen.hideAsync().finally(() => {
-          setAnimate(true);
-        });
+        SplashScreen.hideAsync().catch(() => {});
       }}
-      style={styles.splashOverlay}>
-      {image}
-    </View>
+      pointerEvents={done ? 'none' : 'auto'}
+      style={[styles.splashOverlay, fadeStyle]}
+      accessibilityLabel="Munchi">
+      <MunchiLogo size={160} />
+    </Animated.View>
   );
 }
 
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   },
   splashOverlay: {
     ...StyleSheet.absoluteFill,
-    backgroundColor: '#208AEF',
+    backgroundColor: colors.primary,
     alignItems: 'center',
     justifyContent: 'center',
     zIndex: 1000,
