@@ -21,6 +21,7 @@ function extractErrorMessage(data, fallback) {
  * @param {string} path
  * @param {{ method?: string, body?: any, baseUrl?: string }} [options]
  */
+
 export async function apiRequest(path, { method = "GET", body, baseUrl } = {}) {
   const { data: sessionData } = await supabase.auth.getSession();
   const token = sessionData?.session?.access_token;
