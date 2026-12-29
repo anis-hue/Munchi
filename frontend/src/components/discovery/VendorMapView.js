@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import MapView, { Circle, Marker, PROVIDER_GOOGLE } from "react-native-maps";
-import DealCard from "./DealCard";
+import DealGrid from "./DealGrid";
 import VendorPreviewCard from "./VendorPreviewCard";
 import { colors, spacing } from "../../theme";
 
@@ -135,20 +135,14 @@ export default function VendorMapView({
             }
             )
           </Text>
-          {deals
-            .filter(
+          <DealGrid
+            deals={deals.filter(
               (d) =>
                 String(d.vendor_id || d.vendor?.id || "") ===
                 String(activeSelection.id),
-            )
-            .map((deal) => (
-              <DealCard
-                key={deal.id}
-                deal={deal}
-                onPressDeal={onPressDeal}
-                onPressVendor={onSelectVendor}
-              />
-            ))}
+            )}
+            onPressDeal={onPressDeal}
+          />
         </View>
       ) : null}
     </View>
