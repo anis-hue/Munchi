@@ -32,8 +32,9 @@ export default function DealDetailRoute() {
             // Convert claim object into JSON string for URL parameters.
             claim: JSON.stringify(screenParams?.claim),
 
-            // Pass the deal title to the QR screen.
+            // Pass the deal title and shop name to the QR screen.
             dealTitle: String(screenParams?.dealTitle ?? "Deal"),
+            vendorName: String(screenParams?.vendorName ?? ""),
           },
         });
       }

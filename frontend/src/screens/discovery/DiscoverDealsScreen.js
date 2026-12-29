@@ -592,7 +592,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  pillActive: { borderColor: colors.primary, backgroundColor: "#FFEDD5" },
+  pillActive: { borderColor: colors.primary, backgroundColor: "#F8E1DE" },
   pillText: { fontSize: 12, fontWeight: "700", color: colors.textMuted },
   pillTextActive: { color: colors.primaryDark },
   topBar: {
@@ -645,7 +645,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#FFEDD5",
+    backgroundColor: "#F8E1DE",
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -691,7 +691,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   filterToggleActive: {
-    backgroundColor: "#FFEDD5",
+    backgroundColor: "#F8E1DE",
     borderColor: colors.primary,
   },
   filterToggleText: { fontSize: 13, fontWeight: "700", color: colors.text },

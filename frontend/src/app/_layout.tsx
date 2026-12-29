@@ -62,7 +62,6 @@ function AuthGuard() {
   // arrow goes back when it can, and otherwise opens the home tab.
   const headerBackButton = () => (
     <Pressable
-      accessibilityRole="button"
       accessibilityLabel="Go back"
       hitSlop={8}
       onPress={() => {

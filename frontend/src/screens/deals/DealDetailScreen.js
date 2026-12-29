@@ -63,6 +63,7 @@ export default function DealDetailScreen({ navigation, route }) {
       navigation.navigate("ClaimQR", {
         claim: data.claim,
         dealTitle: data.deal_title,
+        vendorName: deal?.vendor_name,
       });
     } catch (claimFailure) {
       setClaimError(claimFailure.message);

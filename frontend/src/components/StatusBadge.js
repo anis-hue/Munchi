@@ -13,7 +13,7 @@ const AMBER = { backgroundColor: '#FEF3C7', color: '#92400E' };
 const GREEN = { backgroundColor: colors.successBg, color: colors.success };
 const RED = { backgroundColor: colors.errorBg, color: colors.error };
 const BLUE = { backgroundColor: colors.infoBg, color: colors.info };
-const ORANGE = { backgroundColor: '#FFEDD5', color: colors.primaryDark };
+const ORANGE = { backgroundColor: '#F8E1DE', color: colors.primaryDark };
 const PURPLE = { backgroundColor: '#F3E8FF', color: '#7E22CE' };
 
 // One table per badge type: database value -> { label, colours }.

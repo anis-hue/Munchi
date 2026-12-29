@@ -340,7 +340,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: spacing.sm,
     right: spacing.sm,
-    backgroundColor: '#FFEDD5',
+    backgroundColor: '#F8E1DE',
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
@@ -375,7 +375,7 @@ const styles = StyleSheet.create({
   },
   studentPillText: { fontSize: 12, fontWeight: '600', color: colors.info },
   matchPill: {
-    backgroundColor: '#FFEDD5',
+    backgroundColor: '#F8E1DE',
     borderRadius: 999,
     paddingHorizontal: 8,
     paddingVertical: 3,
