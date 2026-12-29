@@ -5,13 +5,16 @@ import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useRouter } from "expo-router";
 import { Pressable } from "react-native";
 
+import { useAuth } from "@/context/AuthContext";
+import { homeFor } from "@/lib/roles";
 import { colors } from "@/theme";
 
 export default function HeaderBackButton() {
   const router = useRouter();
+  const { profile } = useAuth() as { profile: { role: string } | null };
   return (
     <Pressable
-      onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)/profile"))}
+      onPress={() => (router.canGoBack() ? router.back() : router.replace(homeFor(profile?.role)))}
       hitSlop={12}
       accessibilityRole="button"
       accessibilityLabel="Go back"

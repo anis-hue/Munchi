@@ -9,6 +9,7 @@ GET   /admin/vendors                     -> shops with owner and order counts
 GET   /admin/vendors/{vendor_id}         -> one shop in detail
 PATCH /admin/vendors/{vendor_id}         -> name, category, halal, visible, owner
 POST  /admin/vendors/{vendor_id}/review  -> approve / reject / back to pending
+GET   /admin/deals                       -> every shop's deals, any status, with counts
 GET   /admin/activity                    -> the admin activity log
 
 Every change is written to the activity log (core/activity_log.py).
@@ -30,6 +31,8 @@ from core.admin_reports import ALLOWED_RANGES, build_overview
 from core.orders import STATUS_LABELS, order_status
 from core.supabase_admin import get_supabase_admin
 from dependencies.auth import CurrentUser, require_admin
+from core.vendor_stats import MALAYSIA
+from routers.deals import attach_vendor_names
 from routers.users import ProfileUpdate
 
 logger = logging.getLogger(__name__)
@@ -172,6 +175,10 @@ def get_overview(days: int = Query(default=30)):
         verifications=rows(supabase.table("student_verifications").select("id, status, submitted_at, reviewed_at")),
         days=days,
         now=now,
+    )
+    # All time, unlike the numbers above. A transaction is a collected order.
+    overview["orders"]["transactions_total"] = (
+        supabase.table("redemptions").select("id", count="exact", head=True).eq("status", "redeemed").execute().count or 0
     )
     overview["generated_at"] = now.isoformat()
     return overview
@@ -407,6 +414,53 @@ def edit_vendor(vendor_id: UUID, payload: VendorEdit, admin: CurrentUser = Depen
     updated = result.data[0]
     updated.pop("owner_id", None)
     return {"vendor": updated, "changed": fields}
+
+
+# ---------------------------------------------------------------------------
+# Deals
+# ---------------------------------------------------------------------------
+@router.get("/deals")
+def list_all_deals(
+    status: Literal["active", "paused", "sold_out", "expired"] | None = None,
+    search: str | None = Query(default=None, max_length=100),
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=20, ge=1, le=100),
+):
+    """Every shop's deals, including those past their expiry date.
+
+    GET /deals leaves lapsed deals out because it is for customers. Here a deal
+    whose date has passed counts as expired even if its stored status is still
+    active. Editing and deleting use the normal /deals endpoints, which already
+    allow admins.
+    """
+    supabase = get_supabase_admin()
+    today = datetime.now(timezone.utc).astimezone(MALAYSIA).date().isoformat()
+    not_lapsed = f"expiry_date.is.null,expiry_date.gte.{today}"
+
+    def with_status(query, wanted: str | None):
+        if wanted == "active":
+            return query.eq("status", "active").or_(not_lapsed)
+        if wanted == "expired":
+            return query.or_(f"status.eq.expired,and(status.eq.active,expiry_date.lt.{today})")
+        return query.eq("status", wanted) if wanted else query
+
+    counts = {
+        name: with_status(supabase.table("deals").select("id", count="exact", head=True), name).execute().count or 0
+        for name in ("active", "paused", "sold_out", "expired")
+    }
+
+    query = with_status(supabase.table("deals").select("*", count="exact"), status)
+    if search and (term := clean_search(search)):
+        query = query.ilike("title", f"*{term}*")
+    start, end = page_range(page, page_size)
+    result = query.order("created_at", desc=True).range(start, end).execute()
+    return {
+        "deals": attach_vendor_names(result.data),
+        "total": result.count or 0,
+        "counts": counts,
+        "page": page,
+        "page_size": page_size,
+    }
 
 
 class VendorReview(BaseModel):

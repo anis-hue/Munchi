@@ -7,9 +7,9 @@ import { tints } from '../theme';
 
 const ACCOUNT_TYPES = {
   admin: { label: 'Administrator', icon: 'shield-account', tint: tints.grey },
-  vendor: { label: 'Vendor', icon: 'storefront-outline', tint: tints.orange },
-  verified_student: { label: 'Verified Student', icon: 'school', tint: tints.purple },
-  public: { label: 'Public User', icon: 'account-outline', tint: tints.blue },
+  vendor: { label: 'Vendor', icon: 'storefront-outline', tint: tints.brand },
+  verified_student: { label: 'Verified Student', icon: 'school', tint: tints.rose },
+  public: { label: 'Public User', icon: 'account-outline', tint: tints.sand },
 };
 
 // Returns 'admin' | 'vendor' | 'verified_student' | 'public'.

@@ -78,6 +78,10 @@ All need `Authorization: Bearer <Supabase access token>`. The app's `apiRequest(
 | `GET /admin/verifications?status=pending` | admin | Review queue |
 | `POST /admin/verifications/{id}/approve` | admin | Approve |
 | `POST /admin/verifications/{id}/reject` | admin | `{"reason": "..."}` |
+| `GET /admin/deals?status=&search=&page=` | admin | Every shop's deals, including lapsed ones |
+| `GET /users/me/shop-orders?status=` | vendor | Orders on my deals (short customer name only) |
+| `GET /users/me/shop-orders/{id}` | vendor | One order |
+| `POST /users/me/shop-orders/{id}/cancel` | vendor | Cancel an order that is still waiting |
 
 Errors: `401` not logged in / expired, `403` wrong role or suspended, `409` not allowed in the current state, `422` invalid input. `500 Server misconfigured…` means the backend's `.env` key is wrong.
 
@@ -113,6 +117,7 @@ Show `student_only` deals only when **`user.is_verified_student`** is true. In S
 - If your module needs, e.g., vendor names shown to students, read them through the backend, or add your own narrowly-scoped policy (please tell Module 1 first).
 
 ### Frontend
+- Tabs, landing page and allowed routes per role are in `src/lib/roles.js`. Add any new role-specific route there.
 - `useAuth()` from `src/context/AuthContext.js` → `{ user, profile, signOut, refreshProfile, ... }`; `profile.role`, `profile.verification_status`.
 - `apiRequest(path, { method, body })` from `src/lib/api.js` calls the backend with the user's token.
 - Add your screens inside the logged-in branch of `src/navigation/AppNavigator.js`, in `src/screens/<your-module>/`.

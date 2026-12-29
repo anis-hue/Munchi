@@ -138,7 +138,7 @@ export default function FoodProfileScreen({ navigation }) {
         Tell us what you like. Matching deals are shown first; nothing is ever hidden.
       </Text>
 
-      <SectionCard title="Favourite food categories" icon="silverware-fork-knife" tint={tints.orange}>
+      <SectionCard title="Favourite food categories" icon="silverware-fork-knife" tint={tints.brand}>
         {tagSection('Meal type')}
         <Text style={styles.subhead}>Taste</Text>
         {tagSection('Taste')}
@@ -163,7 +163,7 @@ export default function FoodProfileScreen({ navigation }) {
         {tagSection('Budget & time')}
       </SectionCard>
 
-      <SectionCard title="Preferred pickup locations" icon="map-marker-outline" tint={tints.blue}>
+      <SectionCard title="Preferred pickup locations" icon="map-marker-outline" tint={tints.sand}>
         {shops.length ? (
           <ChoiceChips
             options={shops.map((s) => ({ key: s.id, label: s.name, icon: 'storefront-outline' }))}

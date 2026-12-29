@@ -19,7 +19,7 @@ import {
 } from "../../services/locationService";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import Svg, { Rect, Path } from "react-native-svg";
+import { MunchiLogo } from "../../components/MunchiHeader";
 import {
   useFonts as useOutfitFonts,
   Outfit_400Regular,
@@ -36,19 +36,6 @@ import {
   DMSans_700Bold,
 } from "@expo-google-fonts/dm-sans";
 import DealImage from "../../components/DealImage";
-const MunchiLogo = () => (
-  <Svg width={42} height={42} viewBox="0 0 64 64">
-    <Rect width="64" height="64" rx="18" fill="#B9362B" />
-    <Path
-      d="M14 32v-3a9 9 0 0 1 18 0v6m0-6a9 9 0 0 1 18 0v3c0 8-8 14-18 14s-18-6-18-14Z"
-      fill="none"
-      stroke="#FFF6E8"
-      strokeWidth="6.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </Svg>
-);
 export default function HomeScreen() {
   const router = useRouter();
   const [searchQuery, setSearchQuery] = useState("");

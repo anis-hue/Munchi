@@ -386,7 +386,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 8,
   },
-  chipSelected: { borderColor: colors.primary, backgroundColor: '#F8E1DE' },
+  chipSelected: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   chipText: { fontSize: 13, fontWeight: '600', color: colors.textMuted },
   chipTextSelected: { color: colors.primaryDark },
   error: { color: colors.error, fontSize: 13, marginTop: -spacing.sm, marginBottom: spacing.md },

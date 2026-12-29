@@ -1,16 +1,14 @@
-// Vendor profile: shop info, performance, sales, listings and orders received.
-// Every number comes from GET /users/me/shop-summary, which only answers to
-// vendors and only counts shops they own (backend/routers/role_profile.py).
-// Orders never show who placed them: the server does not send it.
+// The vendor's shop sections, shared by the Shop Performance tab (Performance,
+// Sales) and the profile (ShopInfoCard). Every number comes from
+// GET /users/me/shop-summary, which only answers to vendors and only counts
+// shops they own (backend/routers/role_profile.py).
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import SectionCard from './SectionCard';
 import StatCard, { StatGrid } from './StatCard';
-import MenuRow from './MenuRow';
 import BarChart from '../charts/BarChart';
 import PrimaryButton from '../PrimaryButton';
 import StatusBadge from '../StatusBadge';
-import { formatOrderDate } from '../orders/OrderCard';
 import { formatRM } from '../../lib/useImpact';
 import { categoryLabel } from '../../lib/shopCategory';
 import { colors, radius, spacing, tints } from '../../theme';
@@ -36,6 +34,17 @@ function Pill({ label, tint, icon }) {
   );
 }
 
+export function NoShopCard() {
+  return (
+    <SectionCard title="My shop" icon="storefront-outline">
+      <Text style={styles.muted}>
+        No shop is linked to your vendor account yet. Ask a Munchi administrator to link your shop, then your
+        listings and sales will show here.
+      </Text>
+    </SectionCard>
+  );
+}
+
 function ShopInfo({ summary }) {
   const { shops, account } = summary;
   return (
@@ -43,42 +52,35 @@ function ShopInfo({ summary }) {
       title="My shop"
       subtitle={shops.length > 1 ? `${shops.length} shops linked to your account` : undefined}
       icon="storefront-outline"
-      tint={tints.orange}
+      tint={tints.brand}
       right={<StatusBadge type="account" value={account.account_status} />}
     >
-      {shops.length === 0 ? (
-        <Text style={styles.muted}>
-          No shop is linked to your vendor account yet. Ask a Munchi administrator to link your shop, then
-          your listings and sales will show here.
-        </Text>
-      ) : (
-        shops.map((shop, i) => (
-          <View key={shop.id} style={[styles.shop, i > 0 && styles.divider]}>
-            <Text style={styles.shopName}>{shop.name}</Text>
-            {shop.category ? <Text style={styles.muted}>{categoryLabel(shop.category)}</Text> : null}
-            <View style={styles.pillRow}>
-              <Pill
-                label={shop.is_active ? 'Open on Munchi' : 'Hidden from students'}
-                tint={shop.is_active ? tints.green : tints.grey}
-                icon={shop.is_active ? 'check-circle-outline' : 'eye-off-outline'}
-              />
-              {shop.is_halal ? <Pill label="Halal" tint={tints.green} icon="food-halal" /> : null}
-              {shop.created_at ? (
-                <Pill label={`Since ${new Date(shop.created_at).getFullYear()}`} tint={tints.grey} />
-              ) : null}
-            </View>
+      {shops.map((shop, i) => (
+        <View key={shop.id} style={[styles.shop, i > 0 && styles.divider]}>
+          <Text style={styles.shopName}>{shop.name}</Text>
+          {shop.category ? <Text style={styles.muted}>{categoryLabel(shop.category)}</Text> : null}
+          <View style={styles.pillRow}>
+            <Pill
+              label={shop.is_active ? 'Open on Munchi' : 'Hidden from students'}
+              tint={shop.is_active ? tints.green : tints.grey}
+              icon={shop.is_active ? 'check-circle-outline' : 'eye-off-outline'}
+            />
+            {shop.is_halal ? <Pill label="Halal" tint={tints.green} icon="food-halal" /> : null}
+            {shop.created_at ? (
+              <Pill label={`Since ${new Date(shop.created_at).getFullYear()}`} tint={tints.grey} />
+            ) : null}
           </View>
-        ))
-      )}
+        </View>
+      ))}
     </SectionCard>
   );
 }
 
-function Performance({ summary }) {
+export function Performance({ summary }) {
   const p = summary.performance;
   return (
     <SectionCard
-      title="Shop performance"
+      title="Food rescued"
       subtitle="Food saved from the bin through Munchi"
       icon="leaf"
       tint={tints.green}
@@ -90,10 +92,10 @@ function Performance({ summary }) {
           value={percent(p.completion_rate)}
           label="Collected"
           hint="of finished claims"
-          tint={tints.blue}
+          tint={tints.sand}
         />
-        <StatCard icon="tag-outline" value={p.active_listings} label="Active listings" tint={tints.orange} />
-        <StatCard icon="package-variant" value={summary.listings.stock_left} label="Items on sale" tint={tints.purple} />
+        <StatCard icon="tag-outline" value={p.active_listings} label="Active listings" tint={tints.brand} />
+        <StatCard icon="package-variant" value={summary.listings.stock_left} label="Items on sale" tint={tints.rose} />
       </StatGrid>
     </SectionCard>
   );
@@ -120,10 +122,10 @@ function WeekBars({ days }) {
   );
 }
 
-function Sales({ summary }) {
+export function Sales({ summary }) {
   const s = summary.sales;
   return (
-    <SectionCard title="Sales & earnings" subtitle="Paid at your counter for collected orders" icon="cash-multiple" tint={tints.amber}>
+    <SectionCard title="Sales & revenue" subtitle="Paid at your counter for collected orders" icon="cash-multiple" tint={tints.amber}>
       <View style={styles.moneyRow}>
         <View style={styles.money}>
           <Text style={styles.moneyValue}>{formatRM(s.revenue_this_month)}</Text>
@@ -154,111 +156,21 @@ function Sales({ summary }) {
   );
 }
 
-function Listings({ summary, onManage }) {
-  const { counts, items, total } = summary.listings;
+// Shown on the vendor's profile: the shop, with its loading and error states.
+export function ShopInfoCard({ data, loading, error, onRetry }) {
+  if (data) return data.shops.length ? <ShopInfo summary={data} /> : <NoShopCard />;
+  if (!loading && !error) return null;
   return (
-    <SectionCard
-      title="My listings"
-      subtitle={`${total} ${total === 1 ? 'deal' : 'deals'} · ${counts.active} active, ${counts.paused} paused, ${counts.sold_out} sold out`}
-      icon="tag-multiple-outline"
-      tint={tints.blue}
-    >
-      {items.length === 0 ? (
-        <Text style={styles.muted}>You have not listed any deals yet.</Text>
-      ) : (
-        items.slice(0, 5).map((deal, i) => (
-          <View key={deal.id} style={[styles.row, i > 0 && styles.divider]}>
-            <View style={styles.rowMain}>
-              <Text style={styles.rowTitle} numberOfLines={1}>
-                {deal.title}
-              </Text>
-              <Text style={styles.muted}>
-                {formatRM(deal.current_price)} · {deal.stock_quantity} left · {deal.sold} sold
-                {deal.student_only ? ' · students only' : ''}
-              </Text>
-            </View>
-            <StatusBadge type="dealStatus" value={deal.status} />
-          </View>
-        ))
-      )}
-      <PrimaryButton title={total ? 'Manage deals' : 'Create your first deal'} variant="secondary" onPress={onManage} />
-    </SectionCard>
-  );
-}
-
-function OrdersReceived({ summary, onVerify }) {
-  const { counts, recent, total } = summary.orders;
-  return (
-    <SectionCard
-      title="Orders received"
-      subtitle={`${total} ${total === 1 ? 'claim' : 'claims'} on your deals`}
-      icon="receipt-text-outline"
-      tint={tints.purple}
-    >
-      <View style={styles.pillRow}>
-        <Pill label={`${counts.reserved} waiting`} tint={tints.blue} />
-        <Pill label={`${counts.completed} completed`} tint={tints.green} />
-        <Pill label={`${counts.cancelled} cancelled`} tint={tints.red} />
-        <Pill label={`${counts.expired} expired`} tint={tints.grey} />
-      </View>
-      {recent.length === 0 ? (
-        <Text style={[styles.muted, styles.spaced]}>No one has claimed your deals yet.</Text>
-      ) : (
-        recent.slice(0, 5).map((order, i) => (
-          <View key={order.id} style={[styles.row, i === 0 ? styles.spaced : styles.divider]}>
-            <View style={styles.rowMain}>
-              <Text style={styles.rowTitle} numberOfLines={1}>
-                {order.deal_title}
-              </Text>
-              <Text style={styles.muted}>
-                #{order.reference} · {formatOrderDate(order.ordered_at)} · {formatRM(order.price)}
-              </Text>
-            </View>
-            <StatusBadge type="order" value={order.status} />
-          </View>
-        ))
-      )}
-      <PrimaryButton title="Verify a claim at the counter" onPress={onVerify} />
-    </SectionCard>
-  );
-}
-
-export default function VendorDashboard({ data, loading, error, onRetry, onManageDeals, onVerifyClaim }) {
-  if (loading && !data) {
-    return (
-      <SectionCard title="My shop" icon="storefront-outline">
-        <ActivityIndicator color={colors.primary} style={styles.loader} />
-      </SectionCard>
-    );
-  }
-  if (error && !data) {
-    return (
-      <SectionCard title="My shop" icon="storefront-outline">
-        <Text style={styles.error}>{error}</Text>
-        <PrimaryButton title="Try again" variant="secondary" onPress={onRetry} />
-      </SectionCard>
-    );
-  }
-  if (!data) return null;
-
-  const hasShop = data.shops.length > 0;
-  return (
-    <>
-      <ShopInfo summary={data} />
-      {hasShop ? (
+    <SectionCard title="My shop" icon="storefront-outline">
+      {error ? (
         <>
-          <Performance summary={data} />
-          <Sales summary={data} />
-          <Listings summary={data} onManage={onManageDeals} />
-          <OrdersReceived summary={data} onVerify={onVerifyClaim} />
+          <Text style={styles.error}>{error}</Text>
+          <PrimaryButton title="Try again" variant="secondary" onPress={onRetry} />
         </>
       ) : (
-        <SectionCard title="Vendor tools" icon="tools" tint={tints.grey}>
-          <MenuRow icon="tag-edit-outline" label="Manage deals" onPress={onManageDeals} />
-          <MenuRow icon="qrcode-scan" label="Verify a claim" onPress={onVerifyClaim} last />
-        </SectionCard>
+        <ActivityIndicator color={colors.primary} style={styles.loader} />
       )}
-    </>
+    </SectionCard>
   );
 }
 
@@ -266,7 +178,6 @@ const styles = StyleSheet.create({
   loader: { marginVertical: spacing.lg },
   error: { fontSize: 14, color: colors.error, marginBottom: spacing.xs },
   muted: { fontSize: 13, color: colors.textMuted, lineHeight: 18 },
-  spaced: { marginTop: spacing.md },
   divider: { borderTopWidth: 1, borderTopColor: colors.border, marginTop: spacing.sm, paddingTop: spacing.sm },
   shop: { gap: 2 },
   shopName: { fontSize: 17, fontWeight: '800', color: colors.text },
@@ -285,7 +196,4 @@ const styles = StyleSheet.create({
   moneyValue: { fontSize: 22, fontWeight: '800', color: colors.text },
   moneySmall: { fontSize: 16, fontWeight: '800', color: colors.text },
   subheading: { fontSize: 14, fontWeight: '700', color: colors.text, marginBottom: spacing.xs },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  rowMain: { flex: 1 },
-  rowTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
 });

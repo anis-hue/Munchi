@@ -104,7 +104,7 @@ export default function VendorMapView({
                 title={vendor.name?.trim()}
                 description={`${vendor.active_deals_count} active deal(s)`}
                 pinColor={
-                  activeSelection?.id === vendor.id ? colors.primary : "#2563EB"
+                  activeSelection?.id === vendor.id ? colors.primary : colors.textMuted
                 }
                 onPress={() =>
                   setSelectionState({

@@ -6,23 +6,23 @@
 //   <StatusBadge type="role" value={profile.role} verificationStatus={profile.verification_status} />
 import { StyleSheet, Text, View } from 'react-native';
 import { accountTypeKey } from '../lib/accountType';
-import { colors } from '../theme';
+import { colors, tints } from '../theme';
 
-const GREY = { backgroundColor: '#F3F4F6', color: '#374151' };
-const AMBER = { backgroundColor: '#FEF3C7', color: '#92400E' };
+const GREY = { backgroundColor: tints.grey.bg, color: tints.grey.fg };
+const AMBER = { backgroundColor: tints.amber.bg, color: tints.amber.fg };
 const GREEN = { backgroundColor: colors.successBg, color: colors.success };
 const RED = { backgroundColor: colors.errorBg, color: colors.error };
-const BLUE = { backgroundColor: colors.infoBg, color: colors.info };
-const ORANGE = { backgroundColor: '#F8E1DE', color: colors.primaryDark };
-const PURPLE = { backgroundColor: '#F3E8FF', color: '#7E22CE' };
+const SAND = { backgroundColor: colors.infoBg, color: colors.info };
+const BRAND = { backgroundColor: tints.brand.bg, color: tints.brand.fg };
+const ROSE = { backgroundColor: tints.rose.bg, color: tints.rose.fg };
 
 // One table per badge type: database value -> { label, colours }.
 const BADGES = {
   role: {
-    verified_student: { label: 'Verified Student', ...PURPLE },
-    public: { label: 'Public User', ...BLUE },
-    student: { label: 'Student', ...BLUE },
-    vendor: { label: 'Vendor', ...ORANGE },
+    verified_student: { label: 'Verified Student', ...ROSE },
+    public: { label: 'Public User', ...SAND },
+    student: { label: 'Student', ...SAND },
+    vendor: { label: 'Vendor', ...BRAND },
     admin: { label: 'Administrator', ...GREY },
   },
   verification: {
@@ -37,7 +37,14 @@ const BADGES = {
   },
   // My Orders (Module 1): claim statuses as the user sees them.
   order: {
-    reserved: { label: 'Reserved', ...BLUE },
+    reserved: { label: 'Reserved', ...SAND },
+    completed: { label: 'Completed', ...GREEN },
+    cancelled: { label: 'Cancelled', ...RED },
+    expired: { label: 'Expired', ...GREY },
+  },
+  // The same statuses in the vendor's words.
+  vendorOrder: {
+    reserved: { label: 'Pending', ...AMBER },
     completed: { label: 'Completed', ...GREEN },
     cancelled: { label: 'Cancelled', ...RED },
     expired: { label: 'Expired', ...GREY },

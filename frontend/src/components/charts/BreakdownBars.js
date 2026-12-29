@@ -1,11 +1,11 @@
 // Horizontal bars that split a total into named parts, e.g. users by role.
 // Each row shows its name and number as text, so colour is never the only cue.
 //
-//   <BreakdownBars items={[{ key: 'student', label: 'Students', value: 5, color: '#1D4ED8' }]} />
+//   <BreakdownBars items={[{ key: 'student', label: 'Students', value: 5, color: '#B9362B' }]} />
 import { StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing } from '../../theme';
 
-export default function BreakdownBars({ items, formatValue = String }) {
+export default function BreakdownBars({ items, formatValue = String, showShare = true }) {
   const total = items.reduce((sum, item) => sum + item.value, 0);
   const max = Math.max(...items.map((item) => item.value), 0);
   return (
@@ -21,7 +21,7 @@ export default function BreakdownBars({ items, formatValue = String }) {
             <Text style={styles.label}>{item.label}</Text>
             <Text style={styles.value}>
               {formatValue(item.value)}
-              {total > 0 ? <Text style={styles.share}>  {Math.round((item.value / total) * 100)}%</Text> : null}
+              {showShare && total > 0 ? <Text style={styles.share}>  {Math.round((item.value / total) * 100)}%</Text> : null}
             </Text>
           </View>
           <View style={styles.track}>
@@ -41,10 +41,10 @@ export default function BreakdownBars({ items, formatValue = String }) {
 const styles = StyleSheet.create({
   list: { gap: spacing.sm + 2 },
   row: { gap: 4 },
-  labels: { flexDirection: 'row', justifyContent: 'space-between' },
-  label: { fontSize: 14, color: colors.text, fontWeight: '600' },
+  labels: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.sm },
+  label: { flexShrink: 1, fontSize: 14, color: colors.text, fontWeight: '600' },
   value: { fontSize: 14, color: colors.text, fontWeight: '800' },
   share: { fontSize: 12, color: colors.textMuted, fontWeight: '600' },
-  track: { height: 8, borderRadius: radius.pill, backgroundColor: '#F3F4F6', overflow: 'hidden' },
+  track: { height: 8, borderRadius: radius.pill, backgroundColor: colors.infoBg, overflow: 'hidden' },
   fill: { height: '100%', borderRadius: radius.pill },
 });

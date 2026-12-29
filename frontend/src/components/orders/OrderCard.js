@@ -28,7 +28,7 @@ export default function OrderCard({ order, onPress }) {
         <Image source={{ uri: order.image_url }} style={styles.photo} />
       ) : (
         <View style={[styles.photo, styles.photoPlaceholder]}>
-          <MaterialCommunityIcons name="food-outline" size={28} color={tints.orange.fg} />
+          <MaterialCommunityIcons name="food-outline" size={28} color={tints.brand.fg} />
         </View>
       )}
 
@@ -72,7 +72,7 @@ const styles = StyleSheet.create({
     ...shadow.card,
   },
   photo: { width: 76, height: 76, borderRadius: radius.md },
-  photoPlaceholder: { backgroundColor: tints.orange.bg, alignItems: 'center', justifyContent: 'center' },
+  photoPlaceholder: { backgroundColor: tints.brand.bg, alignItems: 'center', justifyContent: 'center' },
   body: { flex: 1, gap: 3 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   title: { flex: 1, fontSize: 15, fontWeight: '800', color: colors.text },

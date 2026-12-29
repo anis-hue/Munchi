@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
+import RoleGate from "@/components/RoleGate";
 import { colors } from "@/theme";
 
 // Screens outside the tabs that show a header (title + back arrow).
@@ -49,8 +50,11 @@ function AuthGuard() {
     const isAuthRoute = currentRoute === "login" || currentRoute === "register";
 
     if (!session && !isAuthRoute) {
+      // Forget the previous user's screens, so "back" cannot return to them.
+      if (router.canDismiss()) router.dismissAll();
       router.replace("/login");
     } else if (session && isAuthRoute) {
+      // RoleGate sends vendors and admins on to their own dashboard.
       router.replace("/(tabs)");
     }
   }, [session, initializing, segments, router]);
@@ -79,8 +83,10 @@ function AuthGuard() {
 
   // A Stack (not a Slot) so screens slide in, iOS swipe-back works and the
   // screens listed above get a header with a back arrow.
+  // RoleGate checks every route, so typed URLs respect the role too.
   return (
     <Stack
+      screenLayout={({ children, route }) => <RoleGate routeName={route.name}>{children}</RoleGate>}
       screenOptions={{
         headerShown: false,
         headerStyle: { backgroundColor: colors.surface },

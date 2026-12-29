@@ -5,7 +5,7 @@ import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { colors, radius, spacing, tints } from '../../theme';
 
-export default function MenuRow({ icon, label, subtitle, onPress, tint = tints.orange, danger = false, last = false }) {
+export default function MenuRow({ icon, label, subtitle, onPress, tint = tints.brand, danger = false, last = false }) {
   const iconTint = danger ? tints.red : tint;
   return (
     <Pressable

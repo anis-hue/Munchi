@@ -132,7 +132,7 @@ const styles = StyleSheet.create({
   },
   badgesLeft: { flexDirection: "row", alignItems: "center", gap: spacing.xs },
   categoryPill: {
-    backgroundColor: "#F3F4F6",
+    backgroundColor: colors.infoBg,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 3,
@@ -168,7 +168,7 @@ const styles = StyleSheet.create({
   vendorBtn: { flex: 1 },
   vendorName: { fontSize: 14, fontWeight: "600", color: colors.primaryDark },
   distancePill: {
-    backgroundColor: "#EFF6FF",
+    backgroundColor: colors.infoBg,
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -177,7 +177,7 @@ const styles = StyleSheet.create({
   verifyNudge: { fontSize: 12, color: colors.info, marginBottom: spacing.sm },
   divider: {
     height: 1,
-    backgroundColor: "#F3F4F6",
+    backgroundColor: colors.infoBg,
     marginBottom: spacing.sm,
   },
   bottomRow: {
@@ -202,7 +202,7 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     paddingHorizontal: 10,
     paddingVertical: 6,
-    backgroundColor: "#F9FAFB",
+    backgroundColor: colors.background,
   },
   directionsText: { fontSize: 12, fontWeight: "700", color: colors.text },
 });

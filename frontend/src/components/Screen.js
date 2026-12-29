@@ -1,5 +1,7 @@
 // A standard page wrapper: safe-area padding, scrolling, and keeps the
 // keyboard from covering text fields. Reuse it for every form screen.
+// Pass `wide` to use the full width on tablets and laptops (phones look the same).
+// Pass `top` for something above the content that spans the full width.
 // Pass `onRefresh` + `refreshing` to enable pull-down-to-refresh.
 import {
   KeyboardAvoidingView,
@@ -7,8 +9,10 @@ import {
   RefreshControl,
   ScrollView,
   StyleSheet,
+  View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useWide } from "./layout/Responsive";
 import { colors, spacing } from "../theme";
 
 export default function Screen({
@@ -17,7 +21,10 @@ export default function Screen({
   onRefresh,
   refreshing = false,
   wide = false,
+  top = null,
 }) {
+  const isWide = useWide();
+  const contentStyle = [styles.content, wide && isWide && styles.wide];
   return (
     <SafeAreaView style={styles.safeArea} edges={edges}>
       <KeyboardAvoidingView
@@ -26,7 +33,7 @@ export default function Screen({
       >
         <ScrollView
           style={{ flex: 1, minHeight: 0 }}
-          contentContainerStyle={[styles.content, wide && styles.contentWide]}
+          contentContainerStyle={top ? styles.grow : contentStyle}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             onRefresh ? (
@@ -38,7 +45,8 @@ export default function Screen({
             ) : undefined
           }
         >
-          {children}
+          {top}
+          {top ? <View style={contentStyle}>{children}</View> : children}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -48,6 +56,7 @@ export default function Screen({
 const styles = StyleSheet.create({
   safeArea: { flex: 1, minHeight: 0, backgroundColor: colors.background },
   flex: { flex: 1, minHeight: 0 },
+  grow: { flexGrow: 1 },
   content: {
     flexGrow: 1,
     padding: spacing.lg,
@@ -56,6 +65,5 @@ const styles = StyleSheet.create({
     maxWidth: 480, // keeps forms readable on tablets and web
     alignSelf: "center",
   },
-  // Opt-in for pages that show better across the full window (e.g. deal detail).
-  contentWide: { maxWidth: 1080 },
+  wide: { maxWidth: 1160 },
 });

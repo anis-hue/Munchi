@@ -119,7 +119,7 @@ const styles = StyleSheet.create({
   },
   summaryItem: { flex: 1, alignItems: 'center' },
   summaryValue: { fontSize: 20, fontWeight: '900', color: '#FFFFFF' },
-  summaryLabel: { fontSize: 12, fontWeight: '600', color: '#F8E1DE', marginTop: 2 },
+  summaryLabel: { fontSize: 12, fontWeight: '600', color: colors.primarySoft, marginTop: 2 },
   summaryDivider: { width: 1, backgroundColor: 'rgba(255,255,255,0.35)' },
   loader: { marginTop: spacing.xl },
   error: { color: colors.error, fontSize: 14, marginBottom: spacing.sm },

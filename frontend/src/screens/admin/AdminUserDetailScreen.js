@@ -61,7 +61,7 @@ function EditDetails({ account, onSaved }) {
   }
 
   return (
-    <SectionCard title="Edit details" subtitle="Correct the name or phone number" icon="account-edit-outline" tint={tints.blue}>
+    <SectionCard title="Edit details" subtitle="Correct the name or phone number" icon="account-edit-outline" tint={tints.sand}>
       <MessageBanner type="error" message={error} />
       <FormInput label="Full name" value={fullName} onChangeText={setFullName} error={errors.fullName} />
       <FormInput
@@ -219,7 +219,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
       ) : null}
 
       {data.shops ? (
-        <SectionCard title="Shops owned" icon="storefront-outline" tint={tints.orange}>
+        <SectionCard title="Shops owned" icon="storefront-outline" tint={tints.brand}>
           {data.shops.length === 0 ? (
             <Text style={styles.note}>No shop is linked to this vendor yet. Link one from Manage vendors.</Text>
           ) : (
@@ -241,7 +241,7 @@ export default function AdminUserDetailScreen({ navigation, route }) {
         <SectionCard
           title="Student verification"
           icon="school-outline"
-          tint={tints.purple}
+          tint={tints.rose}
           right={<StatusBadge type="verification" value={account.verification_status} />}
         >
           {data.verifications.length === 0 ? (

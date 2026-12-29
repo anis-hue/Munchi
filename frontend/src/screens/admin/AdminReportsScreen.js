@@ -14,6 +14,7 @@ import BreakdownBars from '../../components/charts/BreakdownBars';
 import { useApiData } from '../../lib/useApiData';
 import { formatRM } from '../../lib/useImpact';
 import {
+  DEAL_STATUS_ITEMS,
   ORDER_STATUS_ITEMS,
   RANGE_OPTIONS,
   ROLE_ITEMS,
@@ -24,12 +25,6 @@ import {
 } from '../../lib/reports';
 import { colors, spacing, tints } from '../../theme';
 
-const DEAL_ITEMS = [
-  { key: 'active', label: 'Active', color: colors.success },
-  { key: 'paused', label: 'Paused', color: '#D97706' },
-  { key: 'sold_out', label: 'Sold out', color: colors.error },
-  { key: 'expired', label: 'Expired', color: '#9CA3AF' },
-];
 const APPROVAL_ITEMS = [
   { key: 'approved', label: 'Approved', color: colors.success },
   { key: 'pending', label: 'Pending', color: '#D97706' },
@@ -85,7 +80,7 @@ export default function AdminReportsScreen() {
   const perBar = data?.range.bucket === 'week' ? 'Per week' : 'Per day';
 
   return (
-    <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen wide onRefresh={handleRefresh} refreshing={refreshing}>
       <FilterChips options={RANGE_OPTIONS} value={days} onChange={setDays} />
       <MessageBanner type="error" message={error} />
       {error && !data ? <PrimaryButton title="Try again" variant="secondary" onPress={reload} /> : null}
@@ -98,7 +93,7 @@ export default function AdminReportsScreen() {
             {loading ? '  · updating…' : ''}
           </Text>
 
-          <SectionCard title="Users" subtitle={`${data.users.total} accounts`} icon="account-group-outline" tint={tints.blue}>
+          <SectionCard title="Users" subtitle={`${data.users.total} accounts`} icon="account-group-outline" tint={tints.sand}>
             <BreakdownBars items={withValues(ROLE_ITEMS, data.users.by_role)} />
             <View style={styles.facts}>
               <Text style={styles.fact}>Verified students: {data.users.verified_students}</Text>
@@ -128,8 +123,8 @@ export default function AdminReportsScreen() {
                 tint={tints.green}
               />
               <StatCard icon="food-variant" value={data.orders.meals_rescued} label="Meals rescued" tint={tints.green} />
-              <StatCard icon="piggy-bank-outline" value={formatRM(data.orders.money_saved)} label="Saved by students" tint={tints.purple} />
-              <StatCard icon="cash-multiple" value={formatRM(data.orders.revenue)} label="Paid to vendors" tint={tints.orange} />
+              <StatCard icon="piggy-bank-outline" value={formatRM(data.orders.money_saved)} label="Saved by students" tint={tints.rose} />
+              <StatCard icon="cash-multiple" value={formatRM(data.orders.revenue)} label="Paid to vendors" tint={tints.brand} />
             </StatGrid>
             <Text style={styles.subheading}>By status</Text>
             <BreakdownBars items={withValues(ORDER_STATUS_ITEMS, data.orders.counts)} />
@@ -145,7 +140,7 @@ export default function AdminReportsScreen() {
             title="Shops & deals"
             subtitle={`${data.vendors.total} shops · ${data.vendors.visible} visible to students`}
             icon="storefront-outline"
-            tint={tints.orange}
+            tint={tints.brand}
           >
             <Text style={styles.subheadingFirst}>Top shops by completed orders</Text>
             {data.top_shops.length === 0 ? (
@@ -166,10 +161,10 @@ export default function AdminReportsScreen() {
             <Text style={styles.subheading}>Shop approval</Text>
             <BreakdownBars items={withValues(APPROVAL_ITEMS, data.vendors.counts)} />
             <Text style={styles.subheading}>Deals ({data.deals.total} in total, all time)</Text>
-            <BreakdownBars items={withValues(DEAL_ITEMS, data.deals.counts)} />
+            <BreakdownBars items={withValues(DEAL_STATUS_ITEMS, data.deals.counts)} />
           </SectionCard>
 
-          <SectionCard title="Student verification" icon="school-outline" tint={tints.purple}>
+          <SectionCard title="Student verification" icon="school-outline" tint={tints.rose}>
             <StatGrid>
               <StatCard
                 icon="account-clock-outline"
@@ -184,7 +179,7 @@ export default function AdminReportsScreen() {
                 }
                 label="Average review time"
                 hint={`${plural(data.verifications.reviewed_in_range, 'request')} reviewed`}
-                tint={tints.purple}
+                tint={tints.rose}
               />
             </StatGrid>
             <View style={styles.facts}>

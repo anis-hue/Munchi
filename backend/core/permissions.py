@@ -18,6 +18,7 @@ ROLE_PERMISSIONS = {
         {"key": "manage_deals", "label": "Create, edit and pause your shop's deals", "icon": "tag-edit-outline"},
         {"key": "verify_claims", "label": "Verify claims at your counter", "icon": "qrcode-scan"},
         {"key": "view_shop_sales", "label": "See your shop's orders and earnings", "icon": "chart-line"},
+        {"key": "cancel_orders", "label": "Cancel an order that is still waiting", "icon": "close-circle-outline"},
         {"key": "shop_settings", "label": "Set your shop's halal status", "icon": "storefront-outline"},
     ],
     "admin": [

@@ -12,6 +12,7 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import FilterChips from '../../components/FilterChips';
 import StatusBadge from '../../components/StatusBadge';
+import { CardGrid } from '../../components/layout/Responsive';
 import { useApiData } from '../../lib/useApiData';
 import { categoryLabel } from '../../lib/shopCategory';
 import { colors, radius, shadow, spacing, tints } from '../../theme';
@@ -66,8 +67,8 @@ function ShopCard({ shop, onOpen }) {
   );
 }
 
-export default function AdminVendorsScreen({ navigation }) {
-  const [filter, setFilter] = useState(null);
+export default function AdminVendorsScreen({ navigation, header, initialFilter = null }) {
+  const [filter, setFilter] = useState(initialFilter);
   const [searchText, setSearchText] = useState('');
   const [search, setSearch] = useState('');
   const query = [filter, search && `search=${encodeURIComponent(search)}`].filter(Boolean).join('&');
@@ -93,7 +94,8 @@ export default function AdminVendorsScreen({ navigation }) {
   }
 
   return (
-    <Screen onRefresh={handleRefresh} refreshing={refreshing}>
+    <Screen edges={header ? ['top', 'bottom'] : ['bottom']} wide onRefresh={handleRefresh} refreshing={refreshing}>
+      {header}
       <FormInput
         label="Search shops"
         value={searchText}
@@ -102,7 +104,9 @@ export default function AdminVendorsScreen({ navigation }) {
         returnKeyType="search"
         onSubmitEditing={() => setSearch(searchText.trim())}
       />
-      <PrimaryButton title="Search" variant="secondary" onPress={() => setSearch(searchText.trim())} />
+      <View style={styles.search}>
+        <PrimaryButton title="Search" variant="secondary" onPress={() => setSearch(searchText.trim())} />
+      </View>
       <View style={styles.spacer} />
       <FilterChips options={FILTERS} value={filter} onChange={setFilter} />
 
@@ -118,6 +122,7 @@ export default function AdminVendorsScreen({ navigation }) {
             {data.counts.pending ? ` · ${data.counts.pending} waiting for approval` : ''}
           </Text>
           {data.vendors.length === 0 ? <Text style={styles.empty}>No shops match.</Text> : null}
+          <CardGrid>
           {data.vendors.map((shop) => (
             <ShopCard
               key={shop.id}
@@ -125,6 +130,7 @@ export default function AdminVendorsScreen({ navigation }) {
               onOpen={() => navigation.navigate('AdminVendorDetail', { id: shop.id })}
             />
           ))}
+          </CardGrid>
         </>
       ) : null}
     </Screen>
@@ -132,6 +138,7 @@ export default function AdminVendorsScreen({ navigation }) {
 }
 
 const styles = StyleSheet.create({
+  search: { width: '100%', maxWidth: 420 },
   spacer: { height: spacing.md },
   loader: { marginVertical: spacing.xl },
   count: { fontSize: 13, color: colors.textMuted, marginBottom: spacing.sm },

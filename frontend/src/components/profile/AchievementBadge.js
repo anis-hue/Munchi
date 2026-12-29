@@ -16,7 +16,7 @@ export function progressText(achievement) {
 
 export default function AchievementBadge({ achievement, compact = false }) {
   const { unlocked, icon, name } = achievement;
-  const medalColor = unlocked ? tints.orange : tints.grey;
+  const medalColor = unlocked ? tints.brand : tints.grey;
 
   const medal = (
     <View style={[compact ? styles.medalSmall : styles.medal, { backgroundColor: medalColor.bg }, !unlocked && styles.locked]}>

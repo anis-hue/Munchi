@@ -2,7 +2,7 @@
 import { StyleSheet, View } from 'react-native';
 import { colors } from '../../theme';
 
-export default function ProgressBar({ progress = 0, color = colors.primary, track = '#F3E8DD', height = 8 }) {
+export default function ProgressBar({ progress = 0, color = colors.primary, track = colors.border, height = 8 }) {
   const percent = Math.round(Math.min(Math.max(progress, 0), 1) * 100);
   return (
     <View

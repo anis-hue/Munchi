@@ -14,6 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import FilterChips from "../../components/FilterChips";
 import MessageBanner from "../../components/MessageBanner";
+import MunchiHeader from "../../components/MunchiHeader";
 import DealGridCard from "../../components/discovery/DealGridCard";
 import VendorMapView from "../../components/discovery/VendorMapView";
 import { formatCategoryLabel } from "../../components/discovery/VendorPreviewCard";
@@ -286,9 +287,9 @@ export default function DiscoverDealsScreen({
   }, [fetchDiscoveryPayload]);
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "bottom"]}>
       <ScrollView
-        contentContainerStyle={styles.container}
+        contentContainerStyle={styles.scroll}
         keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
@@ -298,6 +299,8 @@ export default function DiscoverDealsScreen({
           />
         }
       >
+        <MunchiHeader />
+        <View style={styles.container}>
         {/* Top bar: Location status pill + List/Map switch */}
         <View style={styles.topBar}>
           <Pressable
@@ -418,7 +421,7 @@ export default function DiscoverDealsScreen({
           </Pressable>
         </View>
 
-        {/* Category underline tabs: scroll sideways, active tab gets an orange underline */}
+        {/* Category underline tabs: scroll sideways, active tab gets a red underline */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -538,6 +541,7 @@ export default function DiscoverDealsScreen({
             )}
           </>
         )}
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -545,6 +549,7 @@ export default function DiscoverDealsScreen({
 
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
+  scroll: { flexGrow: 1 },
   container: {
     flexGrow: 1,
     padding: spacing.md,
@@ -592,7 +597,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
   },
-  pillActive: { borderColor: colors.primary, backgroundColor: "#F8E1DE" },
+  pillActive: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   pillText: { fontSize: 12, fontWeight: "700", color: colors.textMuted },
   pillTextActive: { color: colors.primaryDark },
   topBar: {
@@ -625,7 +630,7 @@ const styles = StyleSheet.create({
   },
   segmented: {
     flexDirection: "row",
-    backgroundColor: "#F3F4F6",
+    backgroundColor: colors.infoBg,
     borderRadius: 999,
     padding: 3,
     borderWidth: 1,
@@ -645,7 +650,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    backgroundColor: "#F8E1DE",
+    backgroundColor: colors.primarySoft,
     borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -691,7 +696,7 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   filterToggleActive: {
-    backgroundColor: "#F8E1DE",
+    backgroundColor: colors.primarySoft,
     borderColor: colors.primary,
   },
   filterToggleText: { fontSize: 13, fontWeight: "700", color: colors.text },

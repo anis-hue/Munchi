@@ -24,6 +24,7 @@ import contextlib
 import os
 import secrets
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -335,9 +336,46 @@ def run_tests() -> None:
     r = api.get(f"/admin/vendors/{sid}", headers=admin["headers"])
     actions = {e["action"] for e in r.json().get("activity", [])}
     check({"vendor.owner_changed", "vendor.halal_changed", "vendor.rejected"} <= actions, "Shop changes are in the log", actions)
+    print("\n10b. Orders received (vendor) and all deals (admin)")
+    lapsed = service.table("deals").insert({
+        "vendor_id": sid, "title": f"{TEST_PREFIX}lapsed deal", "category": "Bakery", "original_price": 10,
+        "discount_pct": 40, "current_price": 6, "stock_quantity": 2, "status": "active", "student_only": True,
+        "expiry_date": "2020-01-01",
+    }).execute().data[0]
+    soon = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+    order = service.table("redemptions").insert({
+        "deal_id": lapsed["id"], "student_id": student["id"], "qr_token": secrets.token_urlsafe(24),
+        "locked_price": 6, "status": "reserved", "expires_at": soon,
+    }).execute().data[0]
+    oid = order["id"]
+    r = api.get("/users/me/shop-orders", headers=vendor["headers"])
+    check(r.status_code == 200 and [o["id"] for o in r.json()["orders"]] == [oid] and r.json()["counts"]["reserved"] == 1,
+          "Vendor sees the order on their deal", r.text[:300])
+    check(not any(secret in r.text for secret in (student["id"], student["email"], order["qr_token"], "Fixed Name")),
+          "Order hides the customer's id, email, full name and QR token", r.text[:300])
+    for name, account in (("student", student), ("admin", admin)):
+        check(api.get("/users/me/shop-orders", headers=account["headers"]).status_code == 403, f"{name} -> 403 on shop orders")
+        check(api.post(f"/users/me/shop-orders/{oid}/cancel", headers=account["headers"]).status_code == 403,
+              f"{name} cannot cancel through the vendor endpoint")
+    api.patch(f"/admin/vendors/{sid}", headers=admin["headers"], json={"owner_id": None})
+    check(api.get("/users/me/shop-orders", headers=vendor["headers"]).json()["orders"] == [], "Not the owner: no orders listed")
+    check(api.post(f"/users/me/shop-orders/{oid}/cancel", headers=vendor["headers"]).status_code == 404,
+          "Not the owner: cannot cancel (404)")
+    api.patch(f"/admin/vendors/{sid}", headers=admin["headers"], json={"owner_id": vendor["id"]})
+    r = api.post(f"/users/me/shop-orders/{oid}/cancel", headers=vendor["headers"])
+    check(r.status_code == 200 and r.json()["order"]["status"] == "cancelled", "Vendor cancels a waiting order", r.text)
+    check(api.post(f"/users/me/shop-orders/{oid}/cancel", headers=vendor["headers"]).status_code == 409, "Cancel twice -> 409")
+    find = {"search": f"{TEST_PREFIX}lapsed"}
+    r = api.get("/admin/deals", headers=admin["headers"], params={**find, "status": "expired"})
+    check(r.status_code == 200 and [d["id"] for d in r.json()["deals"]] == [lapsed["id"]], "Admin sees a deal past its date as expired", r.text[:300])
+    r = api.get("/admin/deals", headers=admin["headers"], params={**find, "status": "active"})
+    check(r.status_code == 200 and r.json()["deals"] == [], "...and not as active", r.text[:300])
+    service.table("redemptions").delete().eq("deal_id", lapsed["id"]).execute()
+    service.table("deals").delete().eq("id", lapsed["id"]).execute()
+
     for name, account in (("student", student), ("vendor", vendor)):
         codes = {api.get(path, headers=account["headers"]).status_code
-                 for path in ("/admin/overview", "/admin/vendors", f"/admin/vendors/{sid}", "/admin/activity",
+                 for path in ("/admin/overview", "/admin/deals", "/admin/vendors", f"/admin/vendors/{sid}", "/admin/activity",
                               f"/admin/users/{student['id']}")}
         check(codes == {403}, f"{name} gets 403 on the new admin endpoints", codes)
     for name, headers in (("logged-in user", admin["rest"]), ("logged-out visitor", {"apikey": PUBLISHABLE_KEY})):
