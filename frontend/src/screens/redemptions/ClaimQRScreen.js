@@ -9,7 +9,9 @@ import PrimaryButton from '../../components/PrimaryButton';
 import MessageBanner from '../../components/MessageBanner';
 import { apiRequest } from '../../lib/api';
 import { confirmAction } from '../../lib/confirm';
-import { colors, spacing } from '../../theme';
+import { colors, radius, shadow, spacing } from '../../theme';
+
+const CLAIM_LIFETIME_MS = 10 * 60 * 1000;
 
 function formatCountdown(ms) {
   const totalSeconds = Math.max(Math.floor(ms / 1000), 0);
@@ -21,6 +23,7 @@ function formatCountdown(ms) {
 export default function ClaimQRScreen({ navigation, route }) {
   const claim = route.params?.claim;
   const dealTitle = route.params?.dealTitle || claim?.deals?.title || 'Deal';
+  const vendorName = route.params?.vendorName || null;
   // `now` is set in an effect (never during render), then refreshed every second.
   const [now, setNow] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -42,6 +45,9 @@ export default function ClaimQRScreen({ navigation, route }) {
   const expiresAt = new Date(claim.expires_at).getTime();
   const remainingMs = now === null ? null : expiresAt - now;
   const expired = remainingMs !== null && remainingMs <= 0;
+  const progress = remainingMs === null ? 1 : Math.min(Math.max(remainingMs / CLAIM_LIFETIME_MS, 0), 1);
+  const priceText = `RM ${Number(claim.locked_price).toFixed(2)}`;
+  const code = String(claim.backup_code ?? '');
 
   async function handleCancel() {
     const confirmed = await confirmAction({
@@ -68,34 +74,62 @@ export default function ClaimQRScreen({ navigation, route }) {
     <Screen>
       <MessageBanner type="error" message={error} />
 
-      <View style={styles.card}>
-        <Text style={styles.dealTitle}>{dealTitle}</Text>
-        <Text style={styles.price}>Pay RM {Number(claim.locked_price).toFixed(2)} at the counter</Text>
+      {/* Orange header: where to go and what to pay */}
+      <View style={styles.hero}>
+        <View style={styles.shopRow}>
+          <Text style={styles.shopIcon}>🏪</Text>
+          <Text style={styles.shopName} numberOfLines={1}>
+            {vendorName || 'Pick up at the counter'}
+          </Text>
+        </View>
+        <Text style={styles.heroTitle}>{dealTitle}</Text>
+        <View style={styles.pricePill}>
+          <Text style={styles.pricePillText}>Pay {priceText} at the counter</Text>
+        </View>
+      </View>
 
+      {/* Ticket: QR code, backup code and countdown */}
+      <View style={styles.ticket}>
         {expired ? (
           <View style={styles.expiredBox}>
             <Text style={styles.expiredText}>This claim has expired. Claim again if the deal is still available.</Text>
           </View>
         ) : (
           <>
+            <Text style={styles.ticketLabel}>Show this at the counter</Text>
             <View style={styles.qrBox}>
-              <QRCode value={claim.qr_token} size={220} />
+              <QRCode value={claim.qr_token} size={200} />
             </View>
 
-            <Text style={styles.codeLabel}>Or tell the staff this 4-digit code</Text>
-            <Text style={styles.code}>{claim.backup_code}</Text>
+            <Text style={styles.codeLabel}>Or tell the staff this code</Text>
+            <View style={styles.codeRow}>
+              {code.split('').map((digit, index) => (
+                <View key={index} style={styles.codeTile}>
+                  <Text style={styles.codeDigit}>{digit}</Text>
+                </View>
+              ))}
+            </View>
 
-            <Text style={styles.timer}>
-              Valid for {remainingMs === null ? '--:--' : formatCountdown(remainingMs)}
-            </Text>
+            <View style={styles.timerRow}>
+              <Text style={styles.timerText}>
+                Valid for {remainingMs === null ? '--:--' : formatCountdown(remainingMs)}
+              </Text>
+            </View>
+            <View style={styles.progressTrack}>
+              <View style={[styles.progressFill, { width: `${progress * 100}%` }]} />
+            </View>
           </>
         )}
       </View>
 
-      <Text style={styles.note}>
-        Show this screen at the vendor counter. Pay the vendor directly there. The item is taken off the
-        stock of this deal only when the staff verify your code.
-      </Text>
+      {/* Steps */}
+      {!expired ? (
+        <View style={styles.steps}>
+          <Step number="1" text="Show the QR code or the 4-digit code at the counter." />
+          <Step number="2" text={`Pay ${priceText} to the vendor directly.`} />
+          <Step number="3" text="Staff verify your code. Only then is the item taken off the stock." />
+        </View>
+      ) : null}
 
       {!expired ? (
         <PrimaryButton title="Cancel claim" variant="secondary" loading={busy} onPress={handleCancel} />
@@ -104,40 +138,104 @@ export default function ClaimQRScreen({ navigation, route }) {
   );
 }
 
+function Step({ number, text }) {
+  return (
+    <View style={styles.stepRow}>
+      <View style={styles.stepBadge}>
+        <Text style={styles.stepBadgeText}>{number}</Text>
+      </View>
+      <Text style={styles.stepText}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
+  hero: {
+    backgroundColor: colors.primary,
+    borderRadius: radius.lg,
     padding: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    marginBottom: spacing.md,
+    ...shadow.raised,
+  },
+  shopRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  shopIcon: { fontSize: 18 },
+  shopName: { fontSize: 15, fontWeight: '700', color: '#F8E1DE', flexShrink: 1 },
+  heroTitle: { fontSize: 22, fontWeight: '800', color: '#FFFFFF', marginTop: spacing.sm },
+  pricePill: {
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    borderRadius: radius.pill,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginTop: spacing.md,
+  },
+  pricePillText: { fontSize: 14, fontWeight: '700', color: '#FFFFFF' },
+  ticket: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
     alignItems: 'center',
     marginBottom: spacing.md,
+    ...shadow.card,
   },
-  dealTitle: { fontSize: 20, fontWeight: '800', color: colors.text, textAlign: 'center' },
-  price: { fontSize: 15, color: colors.textMuted, marginTop: 4, marginBottom: spacing.md },
+  ticketLabel: { fontSize: 15, fontWeight: '700', color: colors.text },
   qrBox: {
     padding: spacing.md,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginTop: spacing.md,
+    ...shadow.card,
+  },
+  codeLabel: { fontSize: 14, color: colors.textMuted, marginTop: spacing.lg },
+  codeRow: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
+  codeTile: {
+    width: 56,
+    height: 68,
+    borderRadius: radius.md,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1.5,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  codeDigit: { fontSize: 34, fontWeight: '800', color: colors.primaryDark },
+  timerRow: { marginTop: spacing.lg },
+  timerText: { fontSize: 15, fontWeight: '700', color: colors.text },
+  progressTrack: {
+    width: '100%',
+    height: 8,
+    borderRadius: radius.pill,
+    backgroundColor: '#F8E1DE',
+    marginTop: spacing.sm,
+    overflow: 'hidden',
+  },
+  progressFill: { height: 8, borderRadius: radius.pill, backgroundColor: colors.primary },
+  expiredBox: {
+    backgroundColor: colors.errorBg,
+    borderRadius: radius.md,
+    padding: spacing.md,
+  },
+  expiredText: { color: colors.error, fontWeight: '600', textAlign: 'center' },
+  steps: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    padding: spacing.lg,
+    gap: spacing.md,
+    marginBottom: spacing.md,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  codeLabel: { fontSize: 14, color: colors.textMuted, marginTop: spacing.lg },
-  code: {
-    fontSize: 44,
-    fontWeight: '800',
-    letterSpacing: 10,
-    color: colors.primary,
-    marginTop: spacing.xs,
+  stepRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  stepBadge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#F8E1DE',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  timer: { fontSize: 15, fontWeight: '700', color: colors.text, marginTop: spacing.md },
-  expiredBox: {
-    backgroundColor: colors.errorBg,
-    borderRadius: 10,
-    padding: spacing.md,
-    marginTop: spacing.md,
-  },
-  expiredText: { color: colors.error, fontWeight: '600', textAlign: 'center' },
-  note: { fontSize: 13, color: colors.textMuted, lineHeight: 19, marginBottom: spacing.sm },
+  stepBadgeText: { fontSize: 13, fontWeight: '800', color: colors.primaryDark },
+  stepText: { flex: 1, fontSize: 14, lineHeight: 20, color: colors.text, paddingTop: 2 },
 });

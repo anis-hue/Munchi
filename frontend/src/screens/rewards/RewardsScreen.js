@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
     ...shadow.raised,
   },
   heroPoints: { fontSize: 44, fontWeight: '900', color: '#FFFFFF', marginTop: spacing.xs },
-  heroLabel: { fontSize: 14, fontWeight: '600', color: '#FFEDD5' },
+  heroLabel: { fontSize: 14, fontWeight: '600', color: '#F8E1DE' },
   heroLevel: {
     flexDirection: 'row',
     alignItems: 'center',

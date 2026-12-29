@@ -37,21 +37,21 @@ function buildMapHtml({ vendors, userLocation, initialSelectedId, maxDistanceKm 
     .munchi-pin {
       display: inline-flex; align-items: center; gap: 5px;
       background: #ffffff; color: #1f2937;
-      border: 2px solid #ea580c; border-radius: 999px;
+      border: 2px solid #B9362B; border-radius: 999px;
       padding: 4px 10px; font-size: 12px; font-weight: 700;
       box-shadow: 0 3px 10px rgba(0,0,0,0.2);
       white-space: nowrap; cursor: pointer;
       transform: translate(-50%, -50%);
     }
     .munchi-pin.selected {
-      background: #ea580c; color: #ffffff; border-color: #9a3412;
+      background: #B9362B; color: #ffffff; border-color: #6E1F18;
       transform: translate(-50%, -50%) scale(1.08);
     }
     .munchi-pin .badge {
-      background: #ffedd5; color: #c2410c;
+      background: #F8E1DE; color: #8E2820;
       border-radius: 999px; padding: 1px 6px; font-size: 11px; font-weight: 800;
     }
-    .munchi-pin.selected .badge { background: #ffffff; color: #ea580c; }
+    .munchi-pin.selected .badge { background: #ffffff; color: #B9362B; }
     .user-dot {
       width: 16px; height: 16px; border-radius: 50%;
       background: #2563eb; border: 3px solid #ffffff;
@@ -87,8 +87,8 @@ function buildMapHtml({ vendors, userLocation, initialSelectedId, maxDistanceKm 
       if (DATA.maxDistanceKm) {
         L.circle(uLatLng, {
           radius: DATA.maxDistanceKm * 1000,
-          color: '#ea580c',
-          fillColor: '#fb923c',
+          color: '#B9362B',
+          fillColor: '#D9695F',
           fillOpacity: 0.1,
           weight: 1.5,
           dashArray: '6 4'
