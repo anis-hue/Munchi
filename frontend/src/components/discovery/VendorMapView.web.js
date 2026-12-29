@@ -4,7 +4,7 @@
 // store preview card, and matching deals for the selected store.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import DealCard from './DealCard';
+import DealGrid from './DealGrid';
 import VendorPreviewCard from './VendorPreviewCard';
 import { colors, spacing } from '../../theme';
 
@@ -245,14 +245,7 @@ export default function VendorMapView({
               </Text>
             </View>
           ) : (
-            selectedDeals.map((deal) => (
-              <DealCard
-                key={deal.id}
-                deal={deal}
-                onPressDeal={onPressDeal}
-                onPressVendor={onSelectVendor}
-              />
-            ))
+            <DealGrid deals={selectedDeals} onPressDeal={onPressDeal} />
           )}
         </View>
       ) : null}
