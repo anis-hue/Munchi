@@ -14,6 +14,7 @@ export default function VendorMapView({
   onSelectVendor,
   onPressDeal,
   initialVendorId,
+  preferences,
 }) {
   const normalizedInitialId = initialVendorId ? String(initialVendorId) : null;
   const [selectionState, setSelectionState] = useState({
@@ -117,6 +118,12 @@ export default function VendorMapView({
         </MapView>
       </View>
 
+      {vendors.length === 0 ? (
+        <View style={styles.emptyCard}>
+          <Text style={styles.emptyText}>No stores match your current filters in this radius.</Text>
+        </View>
+      ) : null}
+
       <VendorPreviewCard
         vendor={activeSelection}
         onSelectVendor={onSelectVendor}
@@ -135,14 +142,27 @@ export default function VendorMapView({
             }
             )
           </Text>
-          <DealGrid
-            deals={deals.filter(
-              (d) =>
-                String(d.vendor_id || d.vendor?.id || "") ===
-                String(activeSelection.id),
-            )}
-            onPressDeal={onPressDeal}
-          />
+          {deals.filter(
+            (d) =>
+              String(d.vendor_id || d.vendor?.id || "") ===
+              String(activeSelection.id),
+          ).length === 0 ? (
+            <View style={styles.emptyCard}>
+              <Text style={styles.emptyText}>
+                No deals match your current filters at this store.
+              </Text>
+            </View>
+          ) : (
+            <DealGrid
+              deals={deals.filter(
+                (d) =>
+                  String(d.vendor_id || d.vendor?.id || "") ===
+                  String(activeSelection.id),
+              )}
+              onPressDeal={onPressDeal}
+              preferences={preferences}
+            />
+          )}
         </View>
       ) : null}
     </View>
@@ -161,6 +181,16 @@ const styles = StyleSheet.create({
   },
   nativeMap: { flex: 1 },
   storeDealsSection: { marginTop: spacing.md },
+  emptyCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    marginBottom: spacing.md,
+  },
+  emptyText: { fontSize: 14, color: colors.textMuted, textAlign: "center" },
   storeDealsHeading: {
     fontSize: 15,
     fontWeight: "800",

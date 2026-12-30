@@ -11,7 +11,7 @@ import { colors, spacing } from "../../theme";
 
 const STOCK_GREEN = "#345D3D";
 
-export default function DealGridCard({ deal, onPressDeal, imageAspectRatio = 1 }) {
+export default function DealGridCard({ deal, onPressDeal, imageAspectRatio = 1, forYouMatchCount = 0 }) {
   const vendor = deal.vendor;
   const discount = Math.round(Number(deal.discount_pct || 0));
   const distanceLabel =
@@ -87,7 +87,14 @@ export default function DealGridCard({ deal, onPressDeal, imageAspectRatio = 1 }
           </Text>
         ) : null}
 
-        <TagPills tags={dealTags} />
+        <View style={styles.tagRow}>
+          <TagPills tags={dealTags} />
+          {forYouMatchCount > 0 ? (
+            <View style={styles.forYouPill}>
+              <Text style={styles.forYouText}>For you</Text>
+            </View>
+          ) : null}
+        </View>
 
         <View style={styles.priceRow}>
           <Text style={styles.currentPrice}>{formatPrice(deal.current_price)}</Text>
@@ -179,6 +186,14 @@ const styles = StyleSheet.create({
   },
   studentBadgeText: { color: colors.info, fontSize: 11, fontWeight: "700" },
   body: { padding: spacing.md, gap: 4 },
+  tagRow: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 },
+  forYouPill: {
+    backgroundColor: colors.primarySoft,
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  forYouText: { fontSize: 11, fontWeight: "700", color: colors.primaryDark },
   title: { fontSize: 16, fontWeight: "800", color: colors.text },
   vendorLine: { fontSize: 12, fontWeight: "600", color: colors.textMuted },
   priceRow: {

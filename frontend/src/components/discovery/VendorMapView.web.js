@@ -148,6 +148,7 @@ export default function VendorMapView({
   onSelectVendor,
   onPressDeal,
   initialVendorId,
+  preferences,
 }) {
   const iframeRef = useRef(null);
   const [selectionState, setSelectionState] = useState({
@@ -245,7 +246,7 @@ export default function VendorMapView({
               </Text>
             </View>
           ) : (
-            <DealGrid deals={selectedDeals} onPressDeal={onPressDeal} />
+            <DealGrid deals={selectedDeals} onPressDeal={onPressDeal} preferences={preferences} />
           )}
         </View>
       ) : null}
