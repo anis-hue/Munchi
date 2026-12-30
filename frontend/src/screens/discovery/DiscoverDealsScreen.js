@@ -29,7 +29,12 @@ import {
 } from "../../services/locationService";
 import { colors, spacing } from "../../theme";
 import { useAuth } from "../../context/AuthContext";
-import { isHalalDeal, sortByPreferences } from "../../lib/preferences";
+import {
+  isHalalDeal,
+  matchedPreferences,
+  matchesUserPreferences,
+  sortByPreferences,
+} from "../../lib/preferences";
 
 // Special tab, shown next to "All": lists only halal deals. It is not a real category.
 const HALAL_TAB = "__halal__";
@@ -53,7 +58,7 @@ const SORT_OPTIONS = [
 // nearest first among equal matches. Done in the app, not on the server.
 const FOR_YOU_SORT = "for_you";
 
-// Quick filter pills shown next to the results count (list view).
+// Quick filter pills shown in both List and Map views.
 const QUICK_FILTERS = [
   { key: "halal", label: "Halal" },
   { key: "under5", label: "Under RM5" },
@@ -115,8 +120,15 @@ export default function DiscoverDealsScreen({
   const sortBy = pickedSort ?? defaultSort;
   const serverSort = sortBy === FOR_YOU_SORT ? "distance" : sortBy;
   const sortOptions = hasPreferences
-    ? [{ value: FOR_YOU_SORT, label: "For you" }, ...SORT_OPTIONS]
+    ? [{ value: FOR_YOU_SORT, label: "Best match" }, ...SORT_OPTIONS]
     : SORT_OPTIONS;
+  const quickFilterOptions = useMemo(
+    () =>
+      hasPreferences
+        ? [{ key: "forYou", label: "For you" }, ...QUICK_FILTERS]
+        : QUICK_FILTERS,
+    [hasPreferences],
+  );
 
   const [categories, setCategories] = useState([]);
   const [deals, setDeals] = useState([]);
@@ -236,6 +248,7 @@ export default function DiscoverDealsScreen({
   );
 
   const [quickFilters, setQuickFilters] = useState({
+    forYou: false,
     halal: false,
     under5: false,
     veg: false,
@@ -244,27 +257,58 @@ export default function DiscoverDealsScreen({
     (key) => setQuickFilters((prev) => ({ ...prev, [key]: !prev[key] })),
     [],
   );
+  const resetAllFilters = useCallback(() => {
+    setQuickFilters({ forYou: false, halal: false, under5: false, veg: false });
+    setPickedSort(null);
+    setMaxDistanceKm(null);
+    setSelectedCategory(null);
+  }, []);
 
-  // Deals after the quick filters (Halal, Under RM5, Vegetarian). In "For you"
-  // order, deals matching the saved food preferences move up; none are hidden.
+  // Deals after quick filters, Halal tab, and the strict "For you" preference filter.
   const visibleDeals = useMemo(() => {
     const filtered = deals.filter(
       (deal) =>
         matchesQuickFilters(deal, quickFilters) &&
-        (selectedCategory !== HALAL_TAB || isHalalDeal(deal)),
+        (selectedCategory !== HALAL_TAB || isHalalDeal(deal)) &&
+        (!quickFilters.forYou ||
+          !hasPreferences ||
+          matchesUserPreferences(deal, preferences)),
     );
-    return sortBy === FOR_YOU_SORT
+    return sortBy === FOR_YOU_SORT || (quickFilters.forYou && hasPreferences)
       ? sortByPreferences(filtered, preferences)
       : filtered;
-  }, [deals, quickFilters, selectedCategory, sortBy, preferences]);
+  }, [deals, quickFilters, selectedCategory, sortBy, preferences, hasPreferences]);
+
+  const hasDealFilter =
+    selectedCategory !== null ||
+    Boolean(quickFilters.forYou && hasPreferences) ||
+    quickFilters.halal ||
+    quickFilters.under5 ||
+    quickFilters.veg;
+
+  // Keep map pins and store deal counts synced with active filters.
+  const mapVendors = useMemo(() => {
+    if (!hasDealFilter) return vendors;
+    const counts = new Map();
+    for (const deal of visibleDeals) {
+      const vid = String(deal.vendor_id || deal.vendor?.id || "");
+      if (vid) counts.set(vid, (counts.get(vid) || 0) + 1);
+    }
+    return vendors
+      .filter((vendor) => counts.has(String(vendor.id)))
+      .map((vendor) => ({
+        ...vendor,
+        active_deals_count: counts.get(String(vendor.id)) || 0,
+      }));
+  }, [hasDealFilter, vendors, visibleDeals]);
 
   // Counts every active filter, including sort, distance and quick pills.
   const activeFilterCount = useMemo(() => {
-    const quickCount = QUICK_FILTERS.filter((f) => quickFilters[f.key]).length;
+    const quickCount = quickFilterOptions.filter((f) => quickFilters[f.key]).length;
     return (
       (sortBy !== defaultSort ? 1 : 0) + (maxDistanceKm ? 1 : 0) + quickCount
     );
-  }, [sortBy, defaultSort, maxDistanceKm, quickFilters]);
+  }, [quickFilterOptions, sortBy, defaultSort, maxDistanceKm, quickFilters]);
 
   const handleOpenDeal = useCallback(
     (deal) => {
@@ -478,10 +522,37 @@ export default function DiscoverDealsScreen({
           />
         ) : null}
 
-        {/* Expandable Sort panel */}
-        {showFilters && viewMode === "list" ? (
+        {/* Expandable Filters & Sort panel (works in both List and Map views) */}
+        {showFilters ? (
           <View style={styles.filterPanel}>
-            <Text style={styles.panelLabel}>Sort deals by</Text>
+            <View style={styles.panelHeader}>
+              <Text style={styles.panelLabel}>Filter deals</Text>
+              {activeFilterCount > 0 || selectedCategory !== null ? (
+                <Pressable onPress={resetAllFilters} hitSlop={8}>
+                  <Text style={styles.resetLink}>Reset all</Text>
+                </Pressable>
+              ) : null}
+            </View>
+            <View style={styles.panelPillRow}>
+              {quickFilterOptions.map((filter) => {
+                const active = Boolean(quickFilters[filter.key]);
+                return (
+                  <Pressable
+                    key={filter.key}
+                    onPress={() => toggleQuickFilter(filter.key)}
+                    style={[styles.pill, active && styles.pillActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                      {filter.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.panelLabel, styles.panelLabelSpaced]}>Sort deals by</Text>
             <FilterChips
               options={sortOptions}
               value={sortBy}
@@ -492,6 +563,41 @@ export default function DiscoverDealsScreen({
 
         <MessageBanner type="error" message={errorMsg} />
 
+        {!loading ? (
+          <View style={styles.resultsRow}>
+            <Text style={[styles.resultsCount, styles.resultsCountInline]}>
+              {visibleDeals.length} deal{visibleDeals.length === 1 ? "" : "s"}
+              {viewMode === "map"
+                ? ` • ${mapVendors.length} store${mapVendors.length === 1 ? "" : "s"}`
+                : " nearby"}
+              {maxDistanceKm ? ` within ${maxDistanceKm} km` : ""}
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              style={styles.pillScroll}
+              contentContainerStyle={styles.pillRow}
+            >
+              {quickFilterOptions.map((filter) => {
+                const active = Boolean(quickFilters[filter.key]);
+                return (
+                  <Pressable
+                    key={filter.key}
+                    onPress={() => toggleQuickFilter(filter.key)}
+                    style={[styles.pill, active && styles.pillActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                  >
+                    <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                      {filter.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        ) : null}
+
         {loading ? (
           <ActivityIndicator
             size="large"
@@ -500,58 +606,40 @@ export default function DiscoverDealsScreen({
           />
         ) : viewMode === "map" ? (
           <VendorMapView
-            vendors={vendors}
+            vendors={mapVendors}
             deals={visibleDeals}
             userLocation={userLocation}
             maxDistanceKm={maxDistanceKm}
             onSelectVendor={handleOpenVendor}
             onPressDeal={handleOpenDeal}
             initialVendorId={initialVendorId}
+            preferences={preferences}
           />
         ) : (
           <>
-            <View style={styles.resultsRow}>
-              <Text style={[styles.resultsCount, styles.resultsCountInline]}>
-                {visibleDeals.length} deal{visibleDeals.length === 1 ? "" : "s"} nearby
-                {maxDistanceKm ? ` within ${maxDistanceKm} km` : ""}
-              </Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.pillScroll}
-                contentContainerStyle={styles.pillRow}
-              >
-                {QUICK_FILTERS.map((filter) => {
-                  const active = Boolean(quickFilters[filter.key]);
-                  return (
-                    <Pressable
-                      key={filter.key}
-                      onPress={() => toggleQuickFilter(filter.key)}
-                      style={[styles.pill, active && styles.pillActive]}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                    >
-                      <Text style={[styles.pillText, active && styles.pillTextActive]}>
-                        {filter.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            </View>
-
             {visibleDeals.length === 0 ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>No matching deals nearby</Text>
                 <Text style={styles.emptyText}>
                   Try clearing your search, turning off a filter, or widening your distance filter.
                 </Text>
+                {activeFilterCount > 0 || selectedCategory !== null ? (
+                  <Pressable onPress={resetAllFilters} style={styles.emptyResetBtn}>
+                    <Text style={styles.emptyResetText}>Clear filters</Text>
+                  </Pressable>
+                ) : null}
               </View>
             ) : (
             <View style={styles.grid}>
               {visibleDeals.map((deal) => (
                 <View key={deal.id} style={{ width: gridCardWidth }}>
-                  <DealGridCard deal={deal} onPressDeal={handleOpenDeal} />
+                  <DealGridCard
+                    deal={deal}
+                    onPressDeal={handleOpenDeal}
+                    forYouMatchCount={
+                      hasPreferences ? matchedPreferences(deal, preferences).length : 0
+                    }
+                  />
                 </View>
               ))}
             </View>
@@ -727,12 +815,43 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     marginBottom: spacing.md,
   },
+  panelHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: spacing.xs,
+  },
+  resetLink: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.primaryDark,
+  },
+  panelPillRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
   panelLabel: {
     fontSize: 12,
     fontWeight: "700",
     color: colors.textMuted,
     textTransform: "uppercase",
     marginBottom: spacing.xs,
+  },
+  panelLabelSpaced: {
+    marginTop: spacing.md,
+  },
+  emptyResetBtn: {
+    marginTop: spacing.md,
+    backgroundColor: colors.primarySoft,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+  },
+  emptyResetText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.primaryDark,
   },
   loader: { marginVertical: spacing.xl },
   resultsCount: {

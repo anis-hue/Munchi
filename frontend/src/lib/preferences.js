@@ -62,7 +62,7 @@ const KEYWORDS = {
   comfort_food: /\b(comfort|soup|bubur|porridge|nasi|curry)\b/,
   rice_mains: /\b(nasi|rice|mains?)\b/,
   noodles: /\b(noodles?|mee|laksa|kuey teow|bihun|pasta|mee goreng)\b/,
-  snacks_pastries: /\b(pastry|pastries|bread|roti|bun|buns|snack|puff|croissant)\b/,
+  snacks_pastries: /\b(pastry|pastries|bread|roti|bun|buns|snack|puff|croissant|cookies?|biscuits?|loaf)\b/,
   drinks_coffee: /\b(drinks?|coffee|kopi|teh|tea|juice|beverage)\b/,
   groceries: /\b(grocery|groceries|mart|pantry|pack)\b/,
 };
@@ -81,6 +81,7 @@ const CATEGORY_MATCH = {
 export function isHalalDeal(deal) {
   if (deal.halal_choice === 'halal') return true;
   if (deal.halal_choice === 'not_halal') return false;
+  if (typeof deal.is_halal === 'boolean') return deal.is_halal;
   if ((deal.tags || []).includes('halal')) return true;
   return Boolean(deal.vendor?.is_halal ?? deal.vendors?.is_halal);
 }
@@ -120,6 +121,27 @@ export function dealMatchesPreference(deal, key) {
 // The preferences a deal matches, out of the student's picks.
 export function matchedPreferences(deal, preferences) {
   return (preferences || []).filter((key) => dealMatchesPreference(deal, key));
+}
+
+const SUPPORTED_DIETARY_KEYS = new Set(['halal', 'vegetarian', 'nut_free']);
+const UNSUPPORTED_KEYS = new Set(['no_pork_lard', 'dairy_free', 'supper']);
+
+// Strict preference filter for "For you":
+//   * Any chosen supported dietary tags (halal, vegetarian, nut_free) must all match.
+//   * If any matchable taste/meal-type/budget tags were chosen, at least one must match.
+export function matchesUserPreferences(deal, preferences) {
+  if (!preferences || preferences.length === 0) return true;
+  const chosenDietary = preferences.filter((key) => SUPPORTED_DIETARY_KEYS.has(key));
+  if (chosenDietary.some((key) => !dealMatchesPreference(deal, key))) {
+    return false;
+  }
+  const chosenOther = preferences.filter(
+    (key) => !SUPPORTED_DIETARY_KEYS.has(key) && !UNSUPPORTED_KEYS.has(key)
+  );
+  if (chosenOther.length > 0) {
+    return chosenOther.some((key) => dealMatchesPreference(deal, key));
+  }
+  return true;
 }
 
 const DIETARY_KEYS = PREFERENCE_GROUPS.find((group) => group.title === 'Dietary').options.map(
