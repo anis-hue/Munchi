@@ -46,6 +46,7 @@ type Recipe = {
     name: string;
     substitute: string;
     optional: boolean;
+    usage_instruction?: string;
   }[];
   instructions: string[];
   adaptation_note?: string;
@@ -736,16 +737,31 @@ export default function RecipeScreen() {
                     </Text>
 
                     {item.substitute && item.substitute !== "None" && (
-                      <Text
-                        style={{
-                          color: "#A45B18",
-                          fontSize: 15,
-                          fontWeight: "700",
-                          lineHeight: 22,
-                        }}
-                      >
-                        Suggested substitute: {item.substitute}
-                      </Text>
+                      <View>
+                        <Text
+                          style={{
+                            color: "#A45B18",
+                            fontSize: 15,
+                            fontWeight: "700",
+                            lineHeight: 22,
+                          }}
+                        >
+                          Suggested substitute: {item.substitute}
+                        </Text>
+
+                        {item.usage_instruction && (
+                          <Text
+                            style={{
+                              color: "#000000",
+                              fontSize: 14,
+                              lineHeight: 21,
+                              marginTop: 5,
+                            }}
+                          >
+                            When to use: {item.usage_instruction}
+                          </Text>
+                        )}
+                      </View>
                     )}
 
                     <Text
@@ -783,7 +799,7 @@ export default function RecipeScreen() {
                 </Pressable>
               </>
             ) : (
-              <Text style={{ color: "#4D6242" }}>
+              <Text style={{ color: "#3d8715" }}>
                 You have everything needed for this recipe!
               </Text>
             )}

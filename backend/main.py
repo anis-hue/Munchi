@@ -118,11 +118,12 @@ RULES:
 5. You MAY suggest up to 3 additional ingredients in "missing_ingredients" to improve the recipe's flavour, texture or nutrition.
 6. All suggested additional ingredients MUST be optional.
 7. For each missing ingredient, explain its benefit and suggest a practical substitute if possible.
-8. Do not assume common ingredients such as salt, sugar, oil, butter or spices are available.
-9. If no additional ingredients would meaningfully improve the recipe, return an empty missing_ingredients list.
-10. Only use cooking methods supported by the available equipment.
-11. Keep recipes simple, affordable and suitable for university students.
-12. Do not suggest recipes that cannot be prepared safely.
+8. For each suggested substitute, explain exactly when and how to use it in the cooking instructions. Refer to the relevant step number. If no suitable substitute exists, return "None" for substitute and usage_instruction.
+9. Do not assume common ingredients such as salt, sugar, oil, butter or spices are available.
+10. If no additional ingredients would meaningfully improve the recipe, return an empty missing_ingredients list.
+11. Only use cooking methods supported by the available equipment.
+12. Keep recipes simple, affordable and suitable for university students.
+13. Do not suggest recipes that cannot be prepared safely.
 
 Return valid JSON with exactly this structure:
 
@@ -143,6 +144,7 @@ Return valid JSON with exactly this structure:
                 {{
                     "name": "Missing ingredient",
                     "substitute": "Suggested substitute or None",
+                    "usage_instruction": "Explain when and how to use the substitute, referring to the relevant cooking step.",
                     "optional": true
                 }}
             ],
@@ -198,14 +200,19 @@ def adapt_recipe(request: AdaptRecipeRequest):
     {", ".join(request.equipment)}
 
     RULES:
-    1. Prioritise ingredients the user already has.
-    2. Suggest practical substitutes for missing ingredients.
-    3. Do not pretend missing ingredients are available.
-    4. If an ingredient can be skipped, explain that.
-    5. Update the recipe name, quantities and cooking instructions.
-    6. Keep the recipe simple and suitable for students.
-    7. ONLY use the cooking equipment listed above.
-    Do not assume the user has other equipment.
+        1. Prioritise ingredients the user already has.
+        2. Suggest practical substitutes for missing ingredients when suitable substitutes are available.
+        3. Do not pretend missing ingredients are available.
+        4. Clearly distinguish between required ingredients and optional ingredients.
+        5. If you suggest an optional substitute, explain that the user may skip it if they do not have it.
+        6. IMPORTANT: If a suggested substitute is intended to be used, you MUST include it in the "ingredients" list with its quantity.
+        7. IMPORTANT: Every suggested substitute included in the ingredients list MUST also appear in the cooking instructions. State exactly which step it should be added to and how much to use.
+        8. Never suggest a substitute without explaining how to use it in the cooking instructions.
+        9. If an optional substitute is not used, do not include it in the ingredients list or cooking instructions. Explain in the adaptation_note that it can be skipped.
+        10. Update the recipe name, quantities and cooking instructions according to the available ingredients.
+        11. Keep the recipe simple and suitable for students.
+        12. ONLY use the cooking equipment listed above. Do not assume the user has other equipment.
+        13. Ensure that the final ingredients list matches the ingredients actually used in the cooking instructions.
 
     Return valid JSON with exactly these fields:
 
