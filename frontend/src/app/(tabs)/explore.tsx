@@ -655,7 +655,6 @@ export default function RecipeScreen() {
               borderRadius: 0,
               alignSelf: "flex-start",
               marginLeft: 15,
-              marginBottom: 18,
             }}
           >
             <Text style={{ color: "#252525", fontWeight: "700", fontSize: 14 }}>
@@ -1139,7 +1138,6 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingHorizontal: 24,
-    paddingTop: 32,
     marginBottom: 18,
   },
   topBar: {
@@ -1555,7 +1553,7 @@ const styles = StyleSheet.create({
 
   recipeInfoRow: {
     flexDirection: "row",
-    backgroundColor: "#FCE9DC",
+    backgroundColor: "#65ee8c",
     borderRadius: 15,
     paddingVertical: 16,
     marginBottom: 25,
