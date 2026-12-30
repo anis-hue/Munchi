@@ -1,0 +1,9 @@
+# Never upload secrets, the local Python environment or test files.
+.env
+.env.*
+.venv
+__pycache__
+.ruff_cache
+.pytest_cache
+tests
+sql

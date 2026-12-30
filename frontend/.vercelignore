@@ -1,0 +1,6 @@
+# Never upload local settings; the live values are set in Vercel instead.
+.env
+.env.*
+node_modules
+.expo
+dist
